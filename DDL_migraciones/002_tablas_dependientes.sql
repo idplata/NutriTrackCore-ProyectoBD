@@ -95,7 +95,7 @@ CREATE TABLE RutinaEjercicio (
         constraint rutina_intensidad_validacion check (nivel_intensidad in ('bajo', 'moderado', 'alto')),
     activa boolean not null default true,
     id_historial_base int not null
-        references Historial_IMC (id_historial) on delete cascade,,
+        references Historial_IMC (id_historial) on delete cascade,
     id_plan_dieta int
         references PlanDieta (id_plan) on delete set null
 );

@@ -1,95 +1,1274 @@
--- =====================================================================
--- Semilla de la tabla Ejercicio (reemplaza el INSERT INTO Ejercicio de 004)
--- ---------------------------------------------------------------------
--- Fuentes:
---   * Catálogo: free-exercise-db (yuhonas, dominio público / Unlicense),
---     https://github.com/yuhonas/free-exercise-db  → columna "fuente" del comentario.
---   * Impacto e intensidad: 2024 Adult Compendium of Physical Activities
---     (Herrmann et al., J Sport Health Sci 2024;13:6-12), https://pacompendium.com
---
--- Cómo se adaptó a la tabla:
---   nombre          → traducido al español (máx. 100 caracteres, único)
---   grupo_muscular  → primaryMuscles del dataset:
---                       chest → PECHO | lats, middle back, lower back, traps → ESPALDA
---                       shoulders → HOMBROS | biceps, triceps, forearms → BRAZOS
---                       quadriceps, hamstrings, calves, adductors, abductors → PIERNAS
---                       glutes → GLUTEOS | abdominals → CORE
---                       category = cardio → CARDIO | varios grupos grandes → CUERPO_COMPLETO
---   requiere_equipo → false solo si equipment = "body only" o vacío (se hace en casa)
---   bajo_impacto    → true si no tiene saltos, carrera ni carga pesada sobre la columna,
---                     y su MET en el Compendium es bajo o moderado (< 6 MET).
---                     false: pliometría, carrera, saltar lazo, levantamientos con barra pesada.
---
--- Los 9 primeros conservan nombre y orden (ids 1 a 9) porque las rutinas de
--- la semilla los usan. Solo se corrige requiere_equipo en los que usan equipo.
--- =====================================================================
+-- 004 datos semilla de NutriTrack Core
+-- Catálogos precargados y datos de prueba ficticios.
+-- Fuentes: alimentos de la Tabla de Composición de Alimentos Colombianos (ICBF, 2018),
+-- USDA FoodData Central y Nutrition5k; ejercicios de free-exercise-db (dominio público),
+-- con el impacto según el 2024 Adult Compendium of Physical Activities.
+-- Corre antes del 006, así que los triggers no validan estas filas: los datos se
+-- escribieron respetando las mismas reglas.
+
+BEGIN;
+
+INSERT INTO CondicionMedica (nombre, descripcion) VALUES
+('Diabetes tipo 2', 'El cuerpo no usa bien la insulina y sube el azúcar en la sangre'),
+('Hipotiroidismo', 'La tiroides produce menos hormona de lo normal'),
+('Hipertiroidismo', 'La tiroides produce más hormona de lo normal'),
+('Sobrepeso', 'IMC entre 25 y 29,9'),
+('Hipertensión', 'Presión arterial alta de forma sostenida'),
+('Colesterol alto', 'Niveles elevados de colesterol en la sangre'),
+('Diabetes tipo 1', 'El páncreas no produce insulina; requiere insulina a diario'),
+('Prediabetes', 'Azúcar en la sangre más alta de lo normal, sin llegar a diabetes'),
+('Obesidad', 'IMC de 30 o más'),
+('Triglicéridos altos', 'Exceso de grasas tipo triglicéridos en la sangre'),
+('Enfermedad celíaca', 'El gluten daña el intestino delgado'),
+('Gastritis', 'Inflamación de la mucosa del estómago'),
+('Reflujo gastroesofágico', 'El ácido del estómago sube al esófago y causa acidez'),
+('Síndrome de intestino irritable', 'Dolor abdominal, gases y cambios en el ritmo intestinal'),
+('Hígado graso', 'Acumulación de grasa en el hígado'),
+('Gota', 'Exceso de ácido úrico que inflama las articulaciones'),
+('Enfermedad renal crónica', 'Los riñones pierden poco a poco su capacidad de filtrar'),
+('Anemia ferropénica', 'Falta de hierro que reduce los glóbulos rojos'),
+('Osteoporosis', 'Huesos frágiles con más riesgo de fracturas'),
+('Artrosis', 'Desgaste del cartílago de las articulaciones'),
+('Asma', 'Inflamación de las vías respiratorias que dificulta respirar'),
+('Síndrome de ovario poliquístico', 'Desbalance hormonal que afecta el peso y la insulina'),
+('Insuficiencia cardíaca', 'El corazón no bombea la sangre con la fuerza necesaria'),
+('Dolor lumbar crónico', 'Dolor persistente en la parte baja de la espalda'),
+('Migraña', 'Dolores de cabeza intensos y recurrentes'),
+('Embarazo', 'Etapa de gestación que cambia las necesidades de energía'),
+('Hipoglucemia reactiva', 'Bajones de azúcar pocas horas después de comer');
+
+INSERT INTO Alergia (nombre, descripcion) VALUES
+('Alergia a la proteína de la leche de vaca', 'Reacción a las proteínas de la leche (caseína y suero) y sus derivados.'),
+('Intolerancia a la lactosa', 'El cuerpo no digiere bien el azúcar de la leche; produce gases, cólicos o diarrea.'),
+('Alergia al huevo', 'Reacción a las proteínas de la clara o la yema.'),
+('Alergia al maní', 'Reacción al maní y sus derivados; puede ser grave.'),
+('Alergia a los frutos secos', 'Almendras, nueces, marañones, pistachos, avellanas y similares.'),
+('Alergia al pescado', 'Reacción a pescados de mar o de río.'),
+('Alergia a los crustáceos', 'Camarones, langostinos, cangrejo y langosta.'),
+('Alergia a los moluscos', 'Calamar, pulpo, mejillones, almejas y ostras.'),
+('Alergia a la soya', 'Reacción a la soya y productos que la contienen (tofu, bebida de soya).'),
+('Alergia al trigo', 'Reacción a las proteínas del trigo (pan, pasta, harinas).'),
+('Sensibilidad al gluten', 'Malestar con el gluten del trigo, la cebada, el centeno y la avena.'),
+('Alergia al ajonjolí (sésamo)', 'Reacción a las semillas de ajonjolí y al tahini.'),
+('Alergia a la mostaza', 'Reacción a la mostaza, presente en salsas y embutidos.'),
+('Alergia al apio', 'Reacción al apio y a vegetales de su familia.'),
+('Alergia al maíz', 'Reacción al maíz y sus harinas (arepas, tortillas, mazorca).'),
+('Alergia a la fresa', 'Reacción a las fresas; suele dar ronchas o picazón en la boca.'),
+('Alergia al kiwi', 'Reacción al kiwi; común en personas alérgicas al látex.'),
+('Alergia a frutas de la familia de la rosa', 'Manzana, pera, durazno, fresa y mora (síndrome de alergia oral).'),
+('Alergia a los cítricos', 'Naranja, mandarina, limón y sus jugos.'),
+('Síndrome látex-fruta', 'Personas alérgicas al látex que reaccionan a banano, aguacate, kiwi o papaya.');
+
+INSERT INTO Alimento (nombre, densidad_g_cm3, calorias_100g, proteinas_100g, carbohidratos_100g, grasas_100g, grupo) VALUES
+('Arroz blanco cocido', NULL, 161, 2.3, 32.5, 2.1, 'ARROZ'),
+('Arroz integral cocido', NULL, 123, 2.7, 25.6, 1, 'ARROZ'),
+('Arepa de maíz blanco', NULL, 162, 4.1, 36.3, 0, 'CARBOHIDRATOS'),
+('Papa cocida', NULL, 96, 2, 20.9, 0.1, 'CARBOHIDRATOS'),
+('Yuca cocida', NULL, 157, 0.7, 36.6, 0.2, 'CARBOHIDRATOS'),
+('Plátano maduro cocido', NULL, 130, 0.8, 30.1, 0.2, 'CARBOHIDRATOS'),
+('Fríjol rojo cocido', NULL, 161, 8.1, 26.9, 0.6, 'CARBOHIDRATOS'),
+('Lenteja cocida', NULL, 122, 7.7, 18.5, 0.5, 'CARBOHIDRATOS'),
+('Garbanzo cocido', NULL, 187, 8.6, 26, 2.3, 'CARBOHIDRATOS'),
+('Pechuga de pollo cocida', NULL, 141, 28.4, 0.3, 3, 'PROTEINAS_Y_LACTEOS'),
+('Carne de res magra cocida', NULL, 218, 36.1, 0.5, 7.9, 'ULTRAPROCESADOS'),
+('Lomo de cerdo cocido', NULL, 170, 35.1, 0, 3.2, 'ULTRAPROCESADOS'),
+('Tilapia cocida', NULL, 96, 20.1, 0, 1.7, 'PROTEINAS_Y_LACTEOS'),
+('Atún en agua', NULL, 127, 24.2, 0.9, 3, 'PROTEINAS_Y_LACTEOS'),
+('Huevo cocido', NULL, 145, 13, 0, 10.4, 'PROTEINAS_Y_LACTEOS'),
+('Leche entera', 1.030, 55, 3.2, 3.4, 3.2, 'PROTEINAS_Y_LACTEOS'),
+('Leche descremada', 1.035, 34, 3.3, 4.9, 0.1, 'PROTEINAS_Y_LACTEOS'),
+('Yogur natural sin azúcar', 1.030, 61, 3.5, 4.7, 3.3, 'PROTEINAS_Y_LACTEOS'),
+('Queso campesino', NULL, 301, 17.5, 0.3, 25.5, 'PROTEINAS_Y_LACTEOS'),
+('Pan integral', NULL, 279, 9.4, 50.4, 3.1, 'CARBOHIDRATOS'),
+('Avena en hojuelas', NULL, 411, 16.9, 64.1, 7.5, 'CARBOHIDRATOS'),
+('Banano', NULL, 101, 1.5, 22.3, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Manzana', NULL, 72, 0.3, 16.5, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Mango', NULL, 79, 0.6, 17.1, 0, 'FRUTAS_Y_VERDURAS'),
+('Papaya', NULL, 40, 0.5, 8.2, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Guayaba', NULL, 71, 0.9, 13.4, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Naranja', NULL, 41, 0.7, 8.8, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Aguacate', NULL, 221, 1.3, 13.5, 16.4, 'GRASA_SALUDABLES'),
+('Tomate', NULL, 23, 0.9, 4.1, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Zanahoria cruda', NULL, 47, 0.7, 9.5, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Brócoli cocido', NULL, 46, 3, 6.6, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Espinaca cruda', NULL, 34, 2.9, 3.8, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Lechuga', NULL, 18, 0.8, 2.6, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Almendras', NULL, 639, 18.6, 13.9, 54.1, 'GRASA_SALUDABLES'),
+('Maní tostado', NULL, 650, 25.9, 19.2, 50.4, 'GRASA_SALUDABLES'),
+('Aceite de oliva', 0.910, 900, 0, 0, 100, 'GRASA_SALUDABLES'),
+('Arroz con coco', NULL, 180, 2.5, 30, 5.5, 'ARROZ'),
+('Arroz parbolizado cocido', NULL, 123, 2.9, 26, 0.4, 'ARROZ'),
+('Arroz con pollo', NULL, 160, 9, 20, 4.5, 'ARROZ'),
+('Arroz basmati cocido', NULL, 121, 3.5, 25.2, 0.4, 'ARROZ'),
+('Quinua cocida', NULL, 120, 4.4, 21.3, 1.9, 'CARBOHIDRATOS'),
+('Pasta cocida', NULL, 143, 5.8, 27, 0.9, 'CARBOHIDRATOS'),
+('Pasta integral cocida', NULL, 149, 6, 30, 1.7, 'CARBOHIDRATOS'),
+('Pan blanco', NULL, 268, 8.9, 48.8, 3.4, 'CARBOHIDRATOS'),
+('Pan de bono', NULL, 357, 15.8, 50.7, 10.1, 'CARBOHIDRATOS'),
+('Pandebono sin gluten', NULL, 300, 9, 40, 11, 'CARBOHIDRATOS'),
+('Almojábana', NULL, 285, 13, 30.6, 12.3, 'CARBOHIDRATOS'),
+('Arepa de chócolo', NULL, 230, 5, 36, 7, 'CARBOHIDRATOS'),
+('Tortilla de maíz', NULL, 218, 5.7, 44.6, 2.9, 'CARBOHIDRATOS'),
+('Tortilla de trigo', NULL, 310, 8, 52, 7.5, 'CARBOHIDRATOS'),
+('Cuchuco de cebada cocido', NULL, 123, 2.3, 28.2, 0.4, 'CARBOHIDRATOS'),
+('Mazorca cocida', NULL, 152, 3.4, 30.5, 1.2, 'CARBOHIDRATOS'),
+('Granola sin azúcar', NULL, 471, 10, 64, 20, 'CARBOHIDRATOS'),
+('Galletas de soda', NULL, 424, 9.6, 72.9, 9.7, 'CARBOHIDRATOS'),
+('Papa criolla cocida', NULL, 85, 1.4, 18.1, 0, 'CARBOHIDRATOS'),
+('Batata cocida', NULL, 99, 1.2, 21.9, 0.1, 'CARBOHIDRATOS'),
+('Ñame cocido', NULL, 125, 1.5, 27.6, 0.1, 'CARBOHIDRATOS'),
+('Plátano verde cocido', NULL, 133, 0.9, 30.6, 0.3, 'CARBOHIDRATOS'),
+('Arracacha cocida', NULL, 111, 0.9, 26.3, 0.1, 'CARBOHIDRATOS'),
+('Fríjol negro cocido', NULL, 132, 8.9, 23.7, 0.5, 'CARBOHIDRATOS'),
+('Arveja cocida', NULL, 120, 6.7, 19.7, 0.3, 'CARBOHIDRATOS'),
+('Habas cocidas', NULL, 144, 9.9, 22.5, 0.6, 'CARBOHIDRATOS'),
+('Hummus', NULL, 166, 7.9, 14.3, 9.6, 'CARBOHIDRATOS'),
+('Cereal de maíz sin azúcar', NULL, 383, 8.1, 85, 0.4, 'CARBOHIDRATOS'),
+('Muslo de pollo sin piel cocido', NULL, 186, 24.7, 0, 9.7, 'PROTEINAS_Y_LACTEOS'),
+('Pechuga de pavo cocida', NULL, 144, 30.1, 0, 2.6, 'PROTEINAS_Y_LACTEOS'),
+('Salmón cocido', NULL, 181, 20.2, 0.3, 11, 'PROTEINAS_Y_LACTEOS'),
+('Sardinas en lata', NULL, 225, 24.6, 0, 14.1, 'PROTEINAS_Y_LACTEOS'),
+('Bagre cocido', NULL, 138, 18.2, 0, 7.2, 'PROTEINAS_Y_LACTEOS'),
+('Trucha cocida', NULL, 135, 19.9, 0, 6.2, 'PROTEINAS_Y_LACTEOS'),
+('Merluza cocida', NULL, 85, 18.3, 0.1, 1.3, 'PROTEINAS_Y_LACTEOS'),
+('Camarones cocidos', NULL, 103, 23.5, 0, 1, 'PROTEINAS_Y_LACTEOS'),
+('Calamar cocido', NULL, 79, 16.4, 0.1, 1.5, 'PROTEINAS_Y_LACTEOS'),
+('Mejillones cocidos', NULL, 172, 23.8, 7.4, 4.5, 'PROTEINAS_Y_LACTEOS'),
+('Clara de huevo', NULL, 47, 10.8, 0.6, 0.2, 'PROTEINAS_Y_LACTEOS'),
+('Huevo revuelto', NULL, 152, 10.2, 2.3, 11.4, 'PROTEINAS_Y_LACTEOS'),
+('Queso mozzarella', NULL, 296, 22.9, 3.1, 21.4, 'PROTEINAS_Y_LACTEOS'),
+('Queso costeño', NULL, 303, 17.5, 0.9, 25.5, 'PROTEINAS_Y_LACTEOS'),
+('Requesón', NULL, 98, 11.1, 3.4, 4.3, 'PROTEINAS_Y_LACTEOS'),
+('Kumis', 1.040, 88, 2.9, 13.5, 2.5, 'PROTEINAS_Y_LACTEOS'),
+('Yogur griego natural', 1.050, 97, 9, 3.9, 5, 'PROTEINAS_Y_LACTEOS'),
+('Leche deslactosada', 1.033, 42, 3.4, 4.9, 1, 'PROTEINAS_Y_LACTEOS'),
+('Bebida de soya sin azúcar', 1.030, 40, 2.6, 3.2, 1.7, 'PROTEINAS_Y_LACTEOS'),
+('Bebida de almendras sin azúcar', 1.020, 15, 0.6, 0.3, 1.1, 'GRASA_SALUDABLES'),
+('Tofu firme', NULL, 142, 17.4, 0.5, 7.7, 'GRASA_SALUDABLES'),
+('Tempeh', NULL, 192, 20.3, 7.6, 10.8, 'GRASA_SALUDABLES'),
+('Proteína de suero en polvo', NULL, 400, 80, 8, 6, 'PROTEINAS_Y_LACTEOS'),
+('Carne molida de res cocida', NULL, 194, 19.6, 0.2, 12.7, 'ULTRAPROCESADOS'),
+('Hígado de res cocido', NULL, 184, 29.1, 5.1, 5.3, 'ULTRAPROCESADOS'),
+('Costilla de cerdo cocida', NULL, 258, 29.5, 0, 15.6, 'ULTRAPROCESADOS'),
+('Chorizo', NULL, 321, 24.1, 4, 23.1, 'ULTRAPROCESADOS'),
+('Salchicha', NULL, 266, 13.8, 6.1, 20.7, 'ULTRAPROCESADOS'),
+('Jamón de cerdo', NULL, 162, 23.7, 2, 6.6, 'ULTRAPROCESADOS'),
+('Mortadela', NULL, 298, 16.7, 4.3, 23.8, 'ULTRAPROCESADOS'),
+('Tocineta frita', NULL, 354, 22.4, 0, 29.4, 'ULTRAPROCESADOS'),
+('Chicharrón', NULL, 599, 20.8, 2.8, 56.1, 'ULTRAPROCESADOS'),
+('Hamburguesa de res', NULL, 276, 16.2, 0.2, 23.3, 'ULTRAPROCESADOS'),
+('Nuggets de pollo', NULL, 296, 15, 18, 18, 'ULTRAPROCESADOS'),
+('Papas fritas de paquete', NULL, 536, 7, 53, 35, 'ULTRAPROCESADOS'),
+('Pizza de queso', NULL, 266, 11, 33, 10, 'ULTRAPROCESADOS'),
+('Empanada de carne', NULL, 290, 9, 30, 15, 'ULTRAPROCESADOS'),
+('Mantequilla', NULL, 743, 0.8, 0, 82.2, 'ULTRAPROCESADOS'),
+('Mayonesa', 0.910, 326, 0.9, 5.4, 33.4, 'ULTRAPROCESADOS'),
+('Salsa de tomate', 1.150, 109, 1.3, 25, 0.3, 'ULTRAPROCESADOS'),
+('Gaseosa', 1.040, 44, 0, 10.9, 0, 'ULTRAPROCESADOS'),
+('Fresa', NULL, 45, 0.8, 8.3, 0.5, 'FRUTAS_Y_VERDURAS'),
+('Mora', NULL, 74, 1, 14.6, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Piña', NULL, 56, 0.6, 12.4, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Sandía', NULL, 17, 0.4, 3.7, 0, 'FRUTAS_Y_VERDURAS'),
+('Melón', NULL, 25, 0.7, 5, 0, 'FRUTAS_Y_VERDURAS'),
+('Pera', NULL, 63, 0.3, 12.9, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Uvas', NULL, 51, 0.4, 12.1, 0, 'FRUTAS_Y_VERDURAS'),
+('Kiwi', NULL, 73, 1, 15, 0.4, 'FRUTAS_Y_VERDURAS'),
+('Mandarina', NULL, 54, 0.9, 11.4, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Limón', NULL, 44, 0.3, 9.3, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Durazno', NULL, 58, 1, 12.5, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Maracuyá', NULL, 60, 1.5, 12.4, 0.5, 'FRUTAS_Y_VERDURAS'),
+('Lulo', NULL, 48, 0.9, 8.9, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Granadilla', NULL, 95, 2.1, 14.9, 1.6, 'FRUTAS_Y_VERDURAS'),
+('Guanábana', NULL, 33, 0.6, 6.8, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Mamey', NULL, 62, 0.4, 13.4, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Tomate de árbol', NULL, 55, 2, 10.2, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Uchuva', NULL, 77, 1.5, 14.2, 0.5, 'FRUTAS_Y_VERDURAS'),
+('Coco fresco', NULL, 402, 3.6, 12.6, 35.5, 'GRASA_SALUDABLES'),
+('Pepino', NULL, 14, 0.5, 2.3, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Cebolla cabezona', NULL, 40, 1.4, 7.7, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Cebolla larga', NULL, 37, 1.2, 6.8, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Pimentón', NULL, 35, 1, 6.3, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Ahuyama cocida', NULL, 48, 0.7, 8.4, 0.7, 'FRUTAS_Y_VERDURAS'),
+('Calabacín', NULL, 17, 1.2, 3.1, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Berenjena cocida', NULL, 37, 0.8, 6.7, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Coliflor cocida', NULL, 41, 1.9, 6.7, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Repollo', NULL, 40, 1.8, 6.4, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Remolacha cocida', NULL, 53, 1.5, 10.1, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Habichuela cocida', NULL, 32, 1.6, 4.8, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Champiñones', NULL, 32, 3.1, 3, 0.6, 'FRUTAS_Y_VERDURAS'),
+('Apio', NULL, 26, 0.7, 4.6, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Acelga cocida', NULL, 38, 2.4, 5.3, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Kale', NULL, 49, 4.3, 8.8, 0.9, 'FRUTAS_Y_VERDURAS'),
+('Espárragos cocidos', NULL, 35, 2.6, 4.4, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Mazorca tierna (choclo)', NULL, 152, 3.4, 30.5, 1.2, 'FRUTAS_Y_VERDURAS'),
+('Jugo de naranja natural', 1.040, 45, 0.7, 10.4, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Ensalada mixta', NULL, 20, 1.2, 3.8, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Nueces', NULL, 654, 15.2, 13.7, 65.2, 'GRASA_SALUDABLES'),
+('Marañones', NULL, 620, 15.3, 33.9, 46.4, 'GRASA_SALUDABLES'),
+('Pistachos', NULL, 666, 14.9, 27.6, 52.8, 'GRASA_SALUDABLES'),
+('Avellanas', NULL, 628, 15, 16.7, 60.8, 'GRASA_SALUDABLES'),
+('Semillas de chía', NULL, 486, 16.5, 42.1, 30.7, 'GRASA_SALUDABLES'),
+('Linaza molida', NULL, 534, 18.3, 28.9, 42.2, 'GRASA_SALUDABLES'),
+('Semillas de girasol', NULL, 584, 20.8, 20, 51.5, 'GRASA_SALUDABLES'),
+('Semillas de ajonjolí', NULL, 648, 20.4, 18.2, 52.2, 'GRASA_SALUDABLES'),
+('Semillas de calabaza', NULL, 559, 30.2, 10.7, 49.1, 'GRASA_SALUDABLES'),
+('Mantequilla de maní', NULL, 643, 24.6, 20.7, 50, 'GRASA_SALUDABLES'),
+('Aceite de aguacate', 0.910, 884, 0, 0, 100, 'GRASA_SALUDABLES'),
+('Aceite de canola', 0.915, 900, 0, 0, 100, 'GRASA_SALUDABLES'),
+('Aceitunas', NULL, 153, 1.2, 4.8, 13.6, 'GRASA_SALUDABLES'),
+('Panela', NULL, 364, 0.6, 90.2, 0.1, 'DULCES'),
+('Azúcar blanca', NULL, 397, 0, 99.3, 0, 'DULCES'),
+('Miel de abejas', 1.420, 332, 0.6, 82.4, 0, 'DULCES'),
+('Chocolate de mesa', NULL, 466, 3.6, 75.5, 16.6, 'DULCES'),
+('Chocolate oscuro 70 %', NULL, 622, 4.9, 49.3, 42.6, 'DULCES'),
+('Bocadillo de guayaba', NULL, 332, 0.4, 79.6, 0.5, 'DULCES'),
+('Arequipe', NULL, 320, 6.4, 56.7, 7.5, 'DULCES'),
+('Helado de vainilla', NULL, 196, 3.2, 22.8, 10.3, 'DULCES'),
+('Galletas dulces', NULL, 472, 6.4, 67.1, 19.6, 'DULCES'),
+('Torta de vainilla', NULL, 403, 5.3, 51.7, 19.2, 'DULCES'),
+('Mermelada de fresa', NULL, 272, 0.5, 66.5, 0, 'DULCES'),
+('Buñuelo', NULL, 360, 9, 38, 19, 'DULCES'),
+('Huevo crudo', NULL, 149, 12.6, 0.3, 10.8, 'PROTEINAS_Y_LACTEOS'),
+('Huevo frito', NULL, 208, 17.1, 2, 14.6, 'PROTEINAS_Y_LACTEOS'),
+('Huevo tibio', NULL, 143, 13, 0, 10.1, 'PROTEINAS_Y_LACTEOS'),
+('Yema de huevo', NULL, 355, 16.3, 0.7, 31.9, 'PROTEINAS_Y_LACTEOS'),
+('Huevo de codorniz', NULL, 154, 13, 0.5, 11.1, 'PROTEINAS_Y_LACTEOS'),
+('Huevo de pata', NULL, 188, 13, 3.1, 13.8, 'PROTEINAS_Y_LACTEOS'),
+('Pechuga de pollo con piel cocida', NULL, 174, 26.9, 0, 7.4, 'PROTEINAS_Y_LACTEOS'),
+('Pechuga de pollo asada', NULL, 164, 29.7, 0.2, 4.9, 'PROTEINAS_Y_LACTEOS'),
+('Pechuga de pollo frita', NULL, 178, 33.4, 0.5, 4.7, 'PROTEINAS_Y_LACTEOS'),
+('Pierna de pollo asada', NULL, 183, 24, 0.6, 9.4, 'PROTEINAS_Y_LACTEOS'),
+('Pierna de pollo con piel cocida', NULL, 208, 22.9, 0, 12.9, 'PROTEINAS_Y_LACTEOS'),
+('Pierna de pollo frita', NULL, 265, 17.1, 8.2, 18.2, 'PROTEINAS_Y_LACTEOS'),
+('Pierna de pollo sin piel cocida', NULL, 173, 25, 0, 8.1, 'PROTEINAS_Y_LACTEOS'),
+('Alas de pollo asadas', NULL, 247, 23.8, 0, 16.9, 'PROTEINAS_Y_LACTEOS'),
+('Alas de pollo fritas', NULL, 313, 26.1, 2.2, 22.2, 'PROTEINAS_Y_LACTEOS'),
+('Contramuslo de pollo con piel cocido', NULL, 221, 22.9, 0, 14.4, 'PROTEINAS_Y_LACTEOS'),
+('Hígado de pollo cocido', NULL, 160, 24.4, 0.9, 6.5, 'PROTEINAS_Y_LACTEOS'),
+('Molleja de pollo cocida', NULL, 138, 27.1, 1.4, 2.7, 'PROTEINAS_Y_LACTEOS'),
+('Pollo con piel crudo', NULL, 167, 18.1, 0.4, 10.3, 'PROTEINAS_Y_LACTEOS'),
+('Churrasco de res asado', NULL, 175, 33.2, 0.4, 4.5, 'ULTRAPROCESADOS'),
+('Cadera de res frita', NULL, 176, 28.7, 0.5, 6.6, 'ULTRAPROCESADOS'),
+('Sobrebarriga cocida', NULL, 331, 24.2, 0, 26, 'ULTRAPROCESADOS'),
+('Costilla de res', NULL, 287, 17.1, 2.3, 23.3, 'ULTRAPROCESADOS'),
+('Hígado de res frito', NULL, 169, 26.7, 4.9, 4.7, 'ULTRAPROCESADOS'),
+('Lengua de res', NULL, 219, 16.5, 1.9, 16.1, 'ULTRAPROCESADOS'),
+('Carne de res magra cruda', NULL, 139, 21.8, 0, 5.7, 'ULTRAPROCESADOS'),
+('Callo de res cocido', NULL, 102, 15, 1.1, 4.1, 'ULTRAPROCESADOS'),
+('Pierna de res', NULL, 121, 21.8, 0, 3.8, 'ULTRAPROCESADOS'),
+('Ternera magra', NULL, 110, 21.9, 0, 2.5, 'ULTRAPROCESADOS'),
+('Cordero', NULL, 143, 21.3, 1.1, 5.9, 'ULTRAPROCESADOS'),
+('Carne de chivo cocida', NULL, 137, 27.1, 0.4, 3, 'ULTRAPROCESADOS'),
+('Brazo de cerdo cocido', NULL, 184, 26.8, 0, 8.5, 'ULTRAPROCESADOS'),
+('Brazo de cerdo horneado', NULL, 220, 26.7, 0, 12.6, 'ULTRAPROCESADOS'),
+('Costilla de cerdo horneada', NULL, 341, 24.4, 0, 27, 'ULTRAPROCESADOS'),
+('Lomo de cerdo horneado', NULL, 170, 35.1, 0.2, 3.2, 'ULTRAPROCESADOS'),
+('Pernil de cerdo cocido', NULL, 148, 27.1, 0, 4.3, 'ULTRAPROCESADOS'),
+('Pernil de cerdo horneado', NULL, 202, 29.4, 0, 9.4, 'ULTRAPROCESADOS'),
+('Tocineta cocida', NULL, 465, 39, 0.5, 34.1, 'ULTRAPROCESADOS'),
+('Carne de cerdo magra cruda', NULL, 140, 21.4, 0.2, 6, 'ULTRAPROCESADOS'),
+('Pavo entero horneado', NULL, 181, 28.2, 0.6, 7.3, 'PROTEINAS_Y_LACTEOS'),
+('Pernil de pavo horneado', NULL, 151, 29.2, 0, 3.8, 'PROTEINAS_Y_LACTEOS'),
+('Conejo cocido', NULL, 198, 30.4, 0.3, 8.4, 'PROTEINAS_Y_LACTEOS'),
+('Salchicha de pollo', NULL, 248, 13.8, 0, 21.4, 'ULTRAPROCESADOS'),
+('Salchichón', NULL, 243, 15.5, 0.5, 19.9, 'ULTRAPROCESADOS'),
+('Jamón tipo york', NULL, 143, 14.6, 8.3, 5.7, 'ULTRAPROCESADOS'),
+('Chorizo de pollo', NULL, 217, 31.3, 0.1, 10.2, 'ULTRAPROCESADOS'),
+('Butifarra', NULL, 256, 15.2, 3.3, 20.2, 'ULTRAPROCESADOS'),
+('Mortadela de pollo', NULL, 291, 16.4, 7.8, 21.6, 'ULTRAPROCESADOS'),
+('Atún en aceite', NULL, 211, 25.5, 0, 12.1, 'PROTEINAS_Y_LACTEOS'),
+('Bocachico cocido', NULL, 138, 20.1, 0, 6.4, 'PROTEINAS_Y_LACTEOS'),
+('Cachama frita', NULL, 254, 27, 0, 16.2, 'PROTEINAS_Y_LACTEOS'),
+('Corvina', NULL, 100, 17.8, 0, 3.2, 'PROTEINAS_Y_LACTEOS'),
+('Mojarra frita', NULL, 227, 26.3, 0, 13.5, 'PROTEINAS_Y_LACTEOS'),
+('Sierra', NULL, 129, 21.8, 0, 4.6, 'PROTEINAS_Y_LACTEOS'),
+('Róbalo', NULL, 92, 18.4, 0, 2, 'PROTEINAS_Y_LACTEOS'),
+('Langostinos', NULL, 71, 14.6, 0, 1.4, 'PROTEINAS_Y_LACTEOS'),
+('Pulpo', NULL, 69, 14.9, 0.1, 1, 'PROTEINAS_Y_LACTEOS'),
+('Cangrejo', NULL, 84, 17.3, 0, 1.6, 'PROTEINAS_Y_LACTEOS'),
+('Jaiba cocida', NULL, 87, 19.1, 0.1, 1.1, 'PROTEINAS_Y_LACTEOS'),
+('Sardinas en salsa de tomate', NULL, 177, 20.9, 0.1, 10.3, 'PROTEINAS_Y_LACTEOS'),
+('Salmón en lata', NULL, 212, 21.7, 0.1, 13.9, 'PROTEINAS_Y_LACTEOS'),
+('Leche entera en polvo', NULL, 499, 26.3, 38.4, 26.6, 'PROTEINAS_Y_LACTEOS'),
+('Leche descremada en polvo', NULL, 358, 36.2, 52.2, 0.5, 'PROTEINAS_Y_LACTEOS'),
+('Leche condensada', 1.300, 327, 8.3, 54.6, 8.4, 'PROTEINAS_Y_LACTEOS'),
+('Leche evaporada', 1.065, 139, 7.1, 9.8, 7.9, 'PROTEINAS_Y_LACTEOS'),
+('Leche de cabra', 1.030, 74, 3.9, 4.4, 4.5, 'PROTEINAS_Y_LACTEOS'),
+('Crema de leche', 1.000, 330, 2.1, 1.7, 35, 'PROTEINAS_Y_LACTEOS'),
+('Cuajada', NULL, 207, 15.2, 2, 15.4, 'PROTEINAS_Y_LACTEOS'),
+('Queso doble crema', NULL, 286, 23.4, 5.9, 18.7, 'PROTEINAS_Y_LACTEOS'),
+('Queso parmesano', NULL, 389, 35.8, 3.1, 26, 'PROTEINAS_Y_LACTEOS'),
+('Queso cottage', NULL, 75, 13.7, 0.7, 1.9, 'PROTEINAS_Y_LACTEOS'),
+('Queso holandés', NULL, 348, 24.9, 3.5, 26, 'PROTEINAS_Y_LACTEOS'),
+('Queso crema', NULL, 293, 16.4, 0.4, 25.1, 'PROTEINAS_Y_LACTEOS'),
+('Yogur bebible con azúcar', 1.040, 81, 2.9, 11.2, 2.8, 'PROTEINAS_Y_LACTEOS'),
+('Arroz blanco crudo', NULL, 353, 6.7, 80.1, 0.4, 'ARROZ'),
+('Arepa frita', NULL, 325, 3.4, 32.1, 20.3, 'CARBOHIDRATOS'),
+('Arepa con queso', NULL, 211, 4.8, 29, 8.4, 'CARBOHIDRATOS'),
+('Arepa de maíz precocido', NULL, 163, 3.3, 35, 0.9, 'CARBOHIDRATOS'),
+('Almojábana vallecaucana', NULL, 341, 17.5, 34.6, 14.7, 'CARBOHIDRATOS'),
+('Pan de queso', NULL, 367, 10.4, 33.5, 20.8, 'CARBOHIDRATOS'),
+('Pan francés', NULL, 308, 10.1, 61.1, 2.1, 'CARBOHIDRATOS'),
+('Pan de leche', NULL, 281, 8.6, 49.7, 4.8, 'CARBOHIDRATOS'),
+('Pan tajado blanco', NULL, 278, 8.9, 56.8, 1.6, 'CARBOHIDRATOS'),
+('Pan de yuca', NULL, 355, 15.8, 45.5, 12.2, 'CARBOHIDRATOS'),
+('Croissant de queso', NULL, 445, 9.2, 48.9, 23, 'CARBOHIDRATOS'),
+('Harina de maíz precocida', NULL, 380, 9.1, 73.9, 3.7, 'CARBOHIDRATOS'),
+('Harina de trigo', NULL, 360, 12.5, 72.3, 1.7, 'CARBOHIDRATOS'),
+('Pasta cruda', NULL, 371, 13, 74.8, 1.4, 'CARBOHIDRATOS'),
+('Pasta con huevo cocida', NULL, 132, 4.5, 25.5, 1, 'CARBOHIDRATOS'),
+('Maíz pira crudo', NULL, 392, 10.9, 71.1, 4.3, 'CARBOHIDRATOS'),
+('Envuelto de mazorca', NULL, 186, 4.8, 23.5, 7.9, 'CARBOHIDRATOS'),
+('Galletas tipo cracker', NULL, 466, 8.4, 68.2, 17.2, 'CARBOHIDRATOS'),
+('Tostadas o calados', NULL, 398, 10, 72.3, 6.8, 'CARBOHIDRATOS'),
+('Mogolla integral', NULL, 310, 7.2, 66.1, 1.9, 'CARBOHIDRATOS'),
+('Harina de avena', NULL, 414, 14.7, 66.2, 8.6, 'CARBOHIDRATOS'),
+('Maíz mute cocido', NULL, 98, 2.5, 21, 0.5, 'CARBOHIDRATOS'),
+('Quinua cruda', NULL, 376, 14.6, 66.4, 4.4, 'CARBOHIDRATOS'),
+('Cuchuco de cebada crudo', NULL, 358, 8.4, 79.4, 0.7, 'CARBOHIDRATOS'),
+('Papa sabanera cocida', NULL, 98, 2.1, 21.4, 0.1, 'CARBOHIDRATOS'),
+('Papa pastusa con cáscara cocida', NULL, 85, 2.4, 17.2, 0.1, 'CARBOHIDRATOS'),
+('Papa frita casera', NULL, 274, 5.9, 49.9, 5.6, 'CARBOHIDRATOS'),
+('Papa a la francesa', NULL, 313, 3.4, 38.2, 15.5, 'CARBOHIDRATOS'),
+('Yuca frita', NULL, 231, 0.9, 43.6, 5.1, 'CARBOHIDRATOS'),
+('Tajadas de plátano maduro', NULL, 312, 1.2, 52.6, 10.2, 'CARBOHIDRATOS'),
+('Patacón', NULL, 353, 1.6, 41.8, 19.2, 'CARBOHIDRATOS'),
+('Plátano maduro crudo', NULL, 132, 1.1, 30.3, 0.2, 'CARBOHIDRATOS'),
+('Plátano verde crudo', NULL, 166, 1.2, 39.3, 0.2, 'CARBOHIDRATOS'),
+('Ñame crudo', NULL, 121, 2, 25.9, 0.2, 'CARBOHIDRATOS'),
+('Papa criolla cruda', NULL, 106, 2, 23.3, 0.4, 'CARBOHIDRATOS'),
+('Yuca cruda', NULL, 159, 0.9, 37.4, 0.3, 'CARBOHIDRATOS'),
+('Fríjol blanco crudo', NULL, 373, 21.3, 61.8, 1.1, 'CARBOHIDRATOS'),
+('Fríjol bola roja crudo', NULL, 371, 21.4, 58.7, 1.2, 'CARBOHIDRATOS'),
+('Fríjol cargamanto crudo', NULL, 386, 22.8, 60.4, 1.5, 'CARBOHIDRATOS'),
+('Fríjol negro crudo', NULL, 386, 22.8, 59, 1.7, 'CARBOHIDRATOS'),
+('Lenteja cruda', NULL, 387, 23.1, 61, 0.9, 'CARBOHIDRATOS'),
+('Garbanzo crudo', NULL, 393, 19.9, 58.8, 5.5, 'CARBOHIDRATOS'),
+('Arveja seca cocida', NULL, 138, 8.1, 22.4, 0.4, 'CARBOHIDRATOS'),
+('Soya tostada', NULL, 539, 38.5, 30.2, 25.4, 'CARBOHIDRATOS'),
+('Maní crudo', NULL, 619, 27.3, 15.8, 47.8, 'GRASA_SALUDABLES'),
+('Zanahoria cocida', NULL, 43, 0.8, 8.1, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Espinaca cocida', NULL, 35, 2.9, 4.1, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Repollo morado cocido', NULL, 30, 1, 4.7, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Puerro', NULL, 69, 1.6, 14.4, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Pimentón verde', NULL, 28, 0.9, 4.9, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Cilantro', NULL, 44, 2.3, 5.9, 0.6, 'FRUTAS_Y_VERDURAS'),
+('Ajo', NULL, 144, 4.7, 29.3, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Lechuga romana', NULL, 23, 1.1, 3.3, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Berros', NULL, 27, 1.7, 3.3, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Coliflor cruda', NULL, 36, 1.9, 5.7, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Habichuela cruda', NULL, 43, 2.1, 7.2, 0, 'FRUTAS_Y_VERDURAS'),
+('Remolacha cruda', NULL, 53, 1.4, 10.3, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Rábano', NULL, 22, 0.8, 3.7, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Palmitos', NULL, 67, 1.6, 13.9, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Ahuyama cruda', NULL, 30, 0.8, 5.8, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Fríjol verde cocido', NULL, 147, 9.3, 25.5, 0.4, 'CARBOHIDRATOS'),
+('Guascas', NULL, 50, 3.2, 8.3, 0.5, 'FRUTAS_Y_VERDURAS'),
+('Coles de Bruselas', NULL, 60, 3.4, 9.1, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Perejil', NULL, 55, 2.9, 6.9, 1, 'FRUTAS_Y_VERDURAS'),
+('Arveja verde cruda', NULL, 99, 5.9, 15.5, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Brócoli crudo', NULL, 46, 3, 6.6, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Acelga cruda', NULL, 38, 2.4, 5.3, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Ciruela', NULL, 53, 0.6, 11.1, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Feijoa', NULL, 83, 1.7, 15.8, 0, 'FRUTAS_Y_VERDURAS'),
+('Chontaduro', NULL, 358, 6.3, 19, 25.7, 'GRASA_SALUDABLES'),
+('Curuba', NULL, 38, 0.6, 8.5, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Pitahaya', NULL, 63, 0.4, 13.6, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Toronja', NULL, 53, 0.7, 11.4, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Tamarindo', NULL, 329, 5.4, 73.2, 0.5, 'FRUTAS_Y_VERDURAS'),
+('Uva blanca', NULL, 38, 0.5, 8.6, 0, 'FRUTAS_Y_VERDURAS'),
+('Uvas pasas', NULL, 327, 2.5, 75.2, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Higo', NULL, 48, 0.7, 9.7, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Lima', NULL, 35, 0.5, 6.6, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Granada', NULL, 70, 1, 12.9, 1.2, 'FRUTAS_Y_VERDURAS'),
+('Badea', NULL, 46, 0.9, 10.1, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Banano manzano', NULL, 124, 1.2, 28.1, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Zapote', NULL, 59, 1.1, 11.7, 0, 'FRUTAS_Y_VERDURAS'),
+('Arroz atollado', NULL, 119, 10.1, 9.2, 4.3, 'ARROZ'),
+('Ajiaco santafereño', NULL, 82, 6.4, 11.3, 0.8, 'CARBOHIDRATOS'),
+('Sancocho de gallina', NULL, 121, 16.4, 4.2, 4, 'CARBOHIDRATOS'),
+('Bandeja paisa', NULL, 212, 11.7, 15.3, 11, 'ULTRAPROCESADOS'),
+('Tamal tolimense', NULL, 132, 5.7, 16.7, 3.8, 'CARBOHIDRATOS'),
+('Sopa de arroz', NULL, 68, 3.7, 8.4, 2.2, 'ARROZ'),
+('Arroz con leche', NULL, 89, 3.3, 15.5, 1.5, 'DULCES'),
+('Guacamole', NULL, 184, 0.1, 16.3, 12.7, 'GRASA_SALUDABLES'),
+('Mote de queso', NULL, 102, 5.4, 10.2, 3.9, 'CARBOHIDRATOS'),
+('Chocolate caliente con leche', 1.040, 89, 3.4, 10.3, 3.6, 'DULCES'),
+('Hamburguesa completa', NULL, 252, 11.7, 23.1, 12.3, 'ULTRAPROCESADOS'),
+('Aceite de girasol', 0.920, 900, 0, 0, 100, 'GRASA_SALUDABLES'),
+('Aceite de soya', 0.920, 900, 0, 0, 100, 'GRASA_SALUDABLES'),
+('Aceite de maíz', 0.920, 900, 0, 0, 100, 'GRASA_SALUDABLES'),
+('Margarina', NULL, 732, 0.6, 0, 81.1, 'ULTRAPROCESADOS'),
+('Manteca de cerdo', NULL, 891, 0, 0, 99, 'ULTRAPROCESADOS'),
+('Agua de coco', 1.020, 14, 0.3, 3.2, 0, 'FRUTAS_Y_VERDURAS'),
+('Bebida de avena', 1.030, 59, 1.9, 9.8, 1, 'CARBOHIDRATOS'),
+('Chocolatina de leche', NULL, 550, 5.5, 60, 31.8, 'DULCES'),
+('Helado de leche', NULL, 63, 0.4, 14.8, 0.2, 'DULCES'),
+('Arándanos', NULL, 57.2, 0.7, 14.4, 0.3, 'FRUTAS_Y_VERDURAS'),
+('Frambuesas', NULL, 53, 1.2, 12, 0.7, 'FRUTAS_Y_VERDURAS'),
+('Zarzamoras', NULL, 43, 1.4, 9.2, 0.5, 'FRUTAS_Y_VERDURAS'),
+('Melón verde', NULL, 36, 0.5, 9, 0.1, 'FRUTAS_Y_VERDURAS'),
+('Papa rallada frita', NULL, 326, 2.6, 32, 22, 'CARBOHIDRATOS'),
+('Mezcla de hojas verdes', NULL, 28, 2.2, 5.3, 0.4, 'FRUTAS_Y_VERDURAS'),
+('Arroz salvaje cocido', NULL, 119, 5, 25, 0.4, 'ARROZ'),
+('Germinados de fríjol', NULL, 30, 3, 5.9, 0.2, 'FRUTAS_Y_VERDURAS'),
+('Puré de papa', NULL, 90.7, 1.7, 15.1, 2.9, 'CARBOHIDRATOS'),
+('Ensalada César', NULL, 44, 3.2, 4.3, 2.1, 'FRUTAS_Y_VERDURAS');
+
+INSERT INTO Alergia_Alimento (id_alergia, id_alimento)
+SELECT a.id_alergia, al.id_alimento
+FROM (VALUES
+    ('Alergia al maíz', 'Arepa de maíz blanco'),
+    ('Síndrome látex-fruta', 'Plátano maduro cocido'),
+    ('Alergia al pescado', 'Tilapia cocida'),
+    ('Alergia al pescado', 'Atún en agua'),
+    ('Alergia al huevo', 'Huevo cocido'),
+    ('Alergia a la proteína de la leche de vaca', 'Leche entera'),
+    ('Intolerancia a la lactosa', 'Leche entera'),
+    ('Alergia a la proteína de la leche de vaca', 'Leche descremada'),
+    ('Intolerancia a la lactosa', 'Leche descremada'),
+    ('Alergia a la proteína de la leche de vaca', 'Yogur natural sin azúcar'),
+    ('Intolerancia a la lactosa', 'Yogur natural sin azúcar'),
+    ('Alergia a la proteína de la leche de vaca', 'Queso campesino'),
+    ('Intolerancia a la lactosa', 'Queso campesino'),
+    ('Alergia al trigo', 'Pan integral'),
+    ('Sensibilidad al gluten', 'Pan integral'),
+    ('Alergia al ajonjolí (sésamo)', 'Pan integral'),
+    ('Sensibilidad al gluten', 'Avena en hojuelas'),
+    ('Síndrome látex-fruta', 'Banano'),
+    ('Alergia a frutas de la familia de la rosa', 'Manzana'),
+    ('Síndrome látex-fruta', 'Papaya'),
+    ('Alergia a los cítricos', 'Naranja'),
+    ('Síndrome látex-fruta', 'Aguacate'),
+    ('Alergia al apio', 'Zanahoria cruda'),
+    ('Alergia a los frutos secos', 'Almendras'),
+    ('Alergia al maní', 'Maní tostado'),
+    ('Alergia al trigo', 'Pasta cocida'),
+    ('Sensibilidad al gluten', 'Pasta cocida'),
+    ('Alergia al huevo', 'Pasta cocida'),
+    ('Alergia al trigo', 'Pasta integral cocida'),
+    ('Sensibilidad al gluten', 'Pasta integral cocida'),
+    ('Alergia al trigo', 'Pan blanco'),
+    ('Sensibilidad al gluten', 'Pan blanco'),
+    ('Alergia a la proteína de la leche de vaca', 'Pan de bono'),
+    ('Intolerancia a la lactosa', 'Pan de bono'),
+    ('Alergia al huevo', 'Pan de bono'),
+    ('Alergia al maíz', 'Pan de bono'),
+    ('Alergia a la proteína de la leche de vaca', 'Pandebono sin gluten'),
+    ('Intolerancia a la lactosa', 'Pandebono sin gluten'),
+    ('Alergia al huevo', 'Pandebono sin gluten'),
+    ('Alergia a la proteína de la leche de vaca', 'Almojábana'),
+    ('Intolerancia a la lactosa', 'Almojábana'),
+    ('Alergia al huevo', 'Almojábana'),
+    ('Alergia al maíz', 'Almojábana'),
+    ('Alergia al maíz', 'Arepa de chócolo'),
+    ('Alergia a la proteína de la leche de vaca', 'Arepa de chócolo'),
+    ('Intolerancia a la lactosa', 'Arepa de chócolo'),
+    ('Alergia al maíz', 'Tortilla de maíz'),
+    ('Alergia al trigo', 'Tortilla de trigo'),
+    ('Sensibilidad al gluten', 'Tortilla de trigo'),
+    ('Sensibilidad al gluten', 'Cuchuco de cebada cocido'),
+    ('Alergia al maíz', 'Mazorca cocida'),
+    ('Sensibilidad al gluten', 'Granola sin azúcar'),
+    ('Alergia a los frutos secos', 'Granola sin azúcar'),
+    ('Alergia al trigo', 'Galletas de soda'),
+    ('Sensibilidad al gluten', 'Galletas de soda'),
+    ('Síndrome látex-fruta', 'Plátano verde cocido'),
+    ('Alergia al apio', 'Arracacha cocida'),
+    ('Alergia al ajonjolí (sésamo)', 'Hummus'),
+    ('Alergia al maíz', 'Cereal de maíz sin azúcar'),
+    ('Alergia al pescado', 'Salmón cocido'),
+    ('Alergia al pescado', 'Sardinas en lata'),
+    ('Alergia al pescado', 'Bagre cocido'),
+    ('Alergia al pescado', 'Trucha cocida'),
+    ('Alergia al pescado', 'Merluza cocida'),
+    ('Alergia a los crustáceos', 'Camarones cocidos'),
+    ('Alergia a los moluscos', 'Calamar cocido'),
+    ('Alergia a los moluscos', 'Mejillones cocidos'),
+    ('Alergia al huevo', 'Clara de huevo'),
+    ('Alergia al huevo', 'Huevo revuelto'),
+    ('Alergia a la proteína de la leche de vaca', 'Huevo revuelto'),
+    ('Intolerancia a la lactosa', 'Huevo revuelto'),
+    ('Alergia a la proteína de la leche de vaca', 'Queso mozzarella'),
+    ('Intolerancia a la lactosa', 'Queso mozzarella'),
+    ('Alergia a la proteína de la leche de vaca', 'Queso costeño'),
+    ('Intolerancia a la lactosa', 'Queso costeño'),
+    ('Alergia a la proteína de la leche de vaca', 'Requesón'),
+    ('Intolerancia a la lactosa', 'Requesón'),
+    ('Alergia a la proteína de la leche de vaca', 'Kumis'),
+    ('Intolerancia a la lactosa', 'Kumis'),
+    ('Alergia a la proteína de la leche de vaca', 'Yogur griego natural'),
+    ('Intolerancia a la lactosa', 'Yogur griego natural'),
+    ('Alergia a la proteína de la leche de vaca', 'Leche deslactosada'),
+    ('Alergia a la soya', 'Bebida de soya sin azúcar'),
+    ('Alergia a los frutos secos', 'Bebida de almendras sin azúcar'),
+    ('Alergia a la soya', 'Tofu firme'),
+    ('Alergia a la soya', 'Tempeh'),
+    ('Alergia a la proteína de la leche de vaca', 'Proteína de suero en polvo'),
+    ('Intolerancia a la lactosa', 'Proteína de suero en polvo'),
+    ('Alergia a la mostaza', 'Chorizo'),
+    ('Alergia a la mostaza', 'Salchicha'),
+    ('Alergia a la soya', 'Salchicha'),
+    ('Alergia al trigo', 'Salchicha'),
+    ('Sensibilidad al gluten', 'Salchicha'),
+    ('Alergia a la soya', 'Mortadela'),
+    ('Alergia al trigo', 'Nuggets de pollo'),
+    ('Sensibilidad al gluten', 'Nuggets de pollo'),
+    ('Alergia al huevo', 'Nuggets de pollo'),
+    ('Alergia al trigo', 'Pizza de queso'),
+    ('Sensibilidad al gluten', 'Pizza de queso'),
+    ('Alergia a la proteína de la leche de vaca', 'Pizza de queso'),
+    ('Intolerancia a la lactosa', 'Pizza de queso'),
+    ('Alergia al maíz', 'Empanada de carne'),
+    ('Alergia a la proteína de la leche de vaca', 'Mantequilla'),
+    ('Alergia al huevo', 'Mayonesa'),
+    ('Alergia a la mostaza', 'Mayonesa'),
+    ('Alergia a la fresa', 'Fresa'),
+    ('Alergia a frutas de la familia de la rosa', 'Fresa'),
+    ('Alergia a frutas de la familia de la rosa', 'Mora'),
+    ('Alergia a frutas de la familia de la rosa', 'Pera'),
+    ('Alergia al kiwi', 'Kiwi'),
+    ('Síndrome látex-fruta', 'Kiwi'),
+    ('Alergia a los cítricos', 'Mandarina'),
+    ('Alergia a los cítricos', 'Limón'),
+    ('Alergia a frutas de la familia de la rosa', 'Durazno'),
+    ('Síndrome látex-fruta', 'Guanábana'),
+    ('Alergia al apio', 'Apio'),
+    ('Alergia al maíz', 'Mazorca tierna (choclo)'),
+    ('Alergia a los cítricos', 'Jugo de naranja natural'),
+    ('Alergia a los frutos secos', 'Nueces'),
+    ('Alergia a los frutos secos', 'Marañones'),
+    ('Alergia a los frutos secos', 'Pistachos'),
+    ('Alergia a los frutos secos', 'Avellanas'),
+    ('Alergia al ajonjolí (sésamo)', 'Semillas de ajonjolí'),
+    ('Alergia al maní', 'Mantequilla de maní'),
+    ('Alergia a la proteína de la leche de vaca', 'Chocolate de mesa'),
+    ('Intolerancia a la lactosa', 'Chocolate de mesa'),
+    ('Alergia a la soya', 'Chocolate de mesa'),
+    ('Alergia a la soya', 'Chocolate oscuro 70 %'),
+    ('Alergia a la proteína de la leche de vaca', 'Arequipe'),
+    ('Intolerancia a la lactosa', 'Arequipe'),
+    ('Alergia a la proteína de la leche de vaca', 'Helado de vainilla'),
+    ('Intolerancia a la lactosa', 'Helado de vainilla'),
+    ('Alergia al huevo', 'Helado de vainilla'),
+    ('Alergia al trigo', 'Galletas dulces'),
+    ('Sensibilidad al gluten', 'Galletas dulces'),
+    ('Alergia a la proteína de la leche de vaca', 'Galletas dulces'),
+    ('Intolerancia a la lactosa', 'Galletas dulces'),
+    ('Alergia a la soya', 'Galletas dulces'),
+    ('Alergia al trigo', 'Torta de vainilla'),
+    ('Sensibilidad al gluten', 'Torta de vainilla'),
+    ('Alergia al huevo', 'Torta de vainilla'),
+    ('Alergia a la proteína de la leche de vaca', 'Torta de vainilla'),
+    ('Intolerancia a la lactosa', 'Torta de vainilla'),
+    ('Alergia a la fresa', 'Mermelada de fresa'),
+    ('Alergia al maíz', 'Buñuelo'),
+    ('Alergia a la proteína de la leche de vaca', 'Buñuelo'),
+    ('Intolerancia a la lactosa', 'Buñuelo'),
+    ('Alergia al huevo', 'Buñuelo'),
+    ('Alergia al huevo', 'Huevo crudo'),
+    ('Alergia al huevo', 'Huevo frito'),
+    ('Alergia al huevo', 'Huevo tibio'),
+    ('Alergia al huevo', 'Yema de huevo'),
+    ('Alergia al huevo', 'Huevo de codorniz'),
+    ('Alergia al huevo', 'Huevo de pata'),
+    ('Alergia a la mostaza', 'Salchicha de pollo'),
+    ('Alergia a la soya', 'Salchicha de pollo'),
+    ('Alergia al trigo', 'Salchicha de pollo'),
+    ('Sensibilidad al gluten', 'Salchicha de pollo'),
+    ('Alergia a la mostaza', 'Salchichón'),
+    ('Alergia a la mostaza', 'Chorizo de pollo'),
+    ('Alergia a la mostaza', 'Butifarra'),
+    ('Alergia a la soya', 'Mortadela de pollo'),
+    ('Alergia al pescado', 'Atún en aceite'),
+    ('Alergia al pescado', 'Bocachico cocido'),
+    ('Alergia al pescado', 'Cachama frita'),
+    ('Alergia al pescado', 'Corvina'),
+    ('Alergia al pescado', 'Mojarra frita'),
+    ('Alergia al pescado', 'Sierra'),
+    ('Alergia al pescado', 'Róbalo'),
+    ('Alergia a los crustáceos', 'Langostinos'),
+    ('Alergia a los moluscos', 'Pulpo'),
+    ('Alergia a los crustáceos', 'Cangrejo'),
+    ('Alergia a los crustáceos', 'Jaiba cocida'),
+    ('Alergia al pescado', 'Sardinas en salsa de tomate'),
+    ('Alergia al pescado', 'Salmón en lata'),
+    ('Alergia a la proteína de la leche de vaca', 'Leche entera en polvo'),
+    ('Intolerancia a la lactosa', 'Leche entera en polvo'),
+    ('Alergia a la proteína de la leche de vaca', 'Leche descremada en polvo'),
+    ('Intolerancia a la lactosa', 'Leche descremada en polvo'),
+    ('Alergia a la proteína de la leche de vaca', 'Leche condensada'),
+    ('Intolerancia a la lactosa', 'Leche condensada'),
+    ('Alergia a la proteína de la leche de vaca', 'Leche evaporada'),
+    ('Intolerancia a la lactosa', 'Leche evaporada'),
+    ('Alergia a la proteína de la leche de vaca', 'Leche de cabra'),
+    ('Intolerancia a la lactosa', 'Leche de cabra'),
+    ('Alergia a la proteína de la leche de vaca', 'Crema de leche'),
+    ('Intolerancia a la lactosa', 'Crema de leche'),
+    ('Alergia a la proteína de la leche de vaca', 'Cuajada'),
+    ('Intolerancia a la lactosa', 'Cuajada'),
+    ('Alergia a la proteína de la leche de vaca', 'Queso doble crema'),
+    ('Intolerancia a la lactosa', 'Queso doble crema'),
+    ('Alergia a la proteína de la leche de vaca', 'Queso parmesano'),
+    ('Intolerancia a la lactosa', 'Queso parmesano'),
+    ('Alergia a la proteína de la leche de vaca', 'Queso cottage'),
+    ('Intolerancia a la lactosa', 'Queso cottage'),
+    ('Alergia a la proteína de la leche de vaca', 'Queso holandés'),
+    ('Intolerancia a la lactosa', 'Queso holandés'),
+    ('Alergia a la proteína de la leche de vaca', 'Queso crema'),
+    ('Intolerancia a la lactosa', 'Queso crema'),
+    ('Alergia a la proteína de la leche de vaca', 'Yogur bebible con azúcar'),
+    ('Intolerancia a la lactosa', 'Yogur bebible con azúcar'),
+    ('Alergia al maíz', 'Arepa frita'),
+    ('Alergia al maíz', 'Arepa con queso'),
+    ('Alergia a la proteína de la leche de vaca', 'Arepa con queso'),
+    ('Intolerancia a la lactosa', 'Arepa con queso'),
+    ('Alergia al maíz', 'Arepa de maíz precocido'),
+    ('Alergia al maíz', 'Almojábana vallecaucana'),
+    ('Alergia a la proteína de la leche de vaca', 'Almojábana vallecaucana'),
+    ('Intolerancia a la lactosa', 'Almojábana vallecaucana'),
+    ('Alergia al huevo', 'Almojábana vallecaucana'),
+    ('Alergia al trigo', 'Pan de queso'),
+    ('Sensibilidad al gluten', 'Pan de queso'),
+    ('Alergia a la proteína de la leche de vaca', 'Pan de queso'),
+    ('Intolerancia a la lactosa', 'Pan de queso'),
+    ('Alergia al trigo', 'Pan francés'),
+    ('Sensibilidad al gluten', 'Pan francés'),
+    ('Alergia al trigo', 'Pan de leche'),
+    ('Sensibilidad al gluten', 'Pan de leche'),
+    ('Alergia a la proteína de la leche de vaca', 'Pan de leche'),
+    ('Intolerancia a la lactosa', 'Pan de leche'),
+    ('Alergia al huevo', 'Pan de leche'),
+    ('Alergia al trigo', 'Pan tajado blanco'),
+    ('Sensibilidad al gluten', 'Pan tajado blanco'),
+    ('Alergia a la proteína de la leche de vaca', 'Pan de yuca'),
+    ('Intolerancia a la lactosa', 'Pan de yuca'),
+    ('Alergia al trigo', 'Croissant de queso'),
+    ('Sensibilidad al gluten', 'Croissant de queso'),
+    ('Alergia a la proteína de la leche de vaca', 'Croissant de queso'),
+    ('Intolerancia a la lactosa', 'Croissant de queso'),
+    ('Alergia al huevo', 'Croissant de queso'),
+    ('Alergia al maíz', 'Harina de maíz precocida'),
+    ('Alergia al trigo', 'Harina de trigo'),
+    ('Sensibilidad al gluten', 'Harina de trigo'),
+    ('Alergia al trigo', 'Pasta cruda'),
+    ('Sensibilidad al gluten', 'Pasta cruda'),
+    ('Alergia al trigo', 'Pasta con huevo cocida'),
+    ('Sensibilidad al gluten', 'Pasta con huevo cocida'),
+    ('Alergia al huevo', 'Pasta con huevo cocida'),
+    ('Alergia al maíz', 'Maíz pira crudo'),
+    ('Alergia al maíz', 'Envuelto de mazorca'),
+    ('Alergia al trigo', 'Galletas tipo cracker'),
+    ('Sensibilidad al gluten', 'Galletas tipo cracker'),
+    ('Alergia al trigo', 'Tostadas o calados'),
+    ('Sensibilidad al gluten', 'Tostadas o calados'),
+    ('Alergia al trigo', 'Mogolla integral'),
+    ('Sensibilidad al gluten', 'Mogolla integral'),
+    ('Sensibilidad al gluten', 'Harina de avena'),
+    ('Alergia al maíz', 'Maíz mute cocido'),
+    ('Sensibilidad al gluten', 'Cuchuco de cebada crudo'),
+    ('Síndrome látex-fruta', 'Tajadas de plátano maduro'),
+    ('Síndrome látex-fruta', 'Patacón'),
+    ('Síndrome látex-fruta', 'Plátano maduro crudo'),
+    ('Síndrome látex-fruta', 'Plátano verde crudo'),
+    ('Alergia a la soya', 'Soya tostada'),
+    ('Alergia al maní', 'Maní crudo'),
+    ('Alergia al apio', 'Zanahoria cocida'),
+    ('Alergia al apio', 'Cilantro'),
+    ('Alergia al apio', 'Perejil'),
+    ('Alergia a frutas de la familia de la rosa', 'Ciruela'),
+    ('Alergia a los cítricos', 'Toronja'),
+    ('Alergia a los cítricos', 'Lima'),
+    ('Síndrome látex-fruta', 'Banano manzano'),
+    ('Alergia al maíz', 'Ajiaco santafereño'),
+    ('Alergia a la proteína de la leche de vaca', 'Ajiaco santafereño'),
+    ('Intolerancia a la lactosa', 'Ajiaco santafereño'),
+    ('Alergia al maíz', 'Sancocho de gallina'),
+    ('Alergia al maíz', 'Bandeja paisa'),
+    ('Alergia al huevo', 'Bandeja paisa'),
+    ('Alergia al maíz', 'Tamal tolimense'),
+    ('Alergia a la proteína de la leche de vaca', 'Arroz con leche'),
+    ('Intolerancia a la lactosa', 'Arroz con leche'),
+    ('Alergia a la proteína de la leche de vaca', 'Mote de queso'),
+    ('Intolerancia a la lactosa', 'Mote de queso'),
+    ('Alergia a la proteína de la leche de vaca', 'Chocolate caliente con leche'),
+    ('Intolerancia a la lactosa', 'Chocolate caliente con leche'),
+    ('Alergia a la soya', 'Chocolate caliente con leche'),
+    ('Alergia al trigo', 'Hamburguesa completa'),
+    ('Sensibilidad al gluten', 'Hamburguesa completa'),
+    ('Alergia a la mostaza', 'Hamburguesa completa'),
+    ('Sensibilidad al gluten', 'Bebida de avena'),
+    ('Alergia a la proteína de la leche de vaca', 'Chocolatina de leche'),
+    ('Intolerancia a la lactosa', 'Chocolatina de leche'),
+    ('Alergia a la soya', 'Chocolatina de leche'),
+    ('Alergia a la proteína de la leche de vaca', 'Helado de leche'),
+    ('Intolerancia a la lactosa', 'Helado de leche'),
+    ('Alergia a frutas de la familia de la rosa', 'Frambuesas'),
+    ('Alergia a frutas de la familia de la rosa', 'Zarzamoras'),
+    ('Alergia a la proteína de la leche de vaca', 'Puré de papa'),
+    ('Intolerancia a la lactosa', 'Puré de papa'),
+    ('Alergia al huevo', 'Ensalada César'),
+    ('Alergia al pescado', 'Ensalada César'),
+    ('Alergia a la proteína de la leche de vaca', 'Ensalada César'),
+    ('Intolerancia a la lactosa', 'Ensalada César'),
+    ('Alergia al trigo', 'Ensalada César'),
+    ('Sensibilidad al gluten', 'Ensalada César')
+) AS r(alergia, alimento)
+JOIN Alergia a ON a.nombre = r.alergia
+JOIN Alimento al ON al.nombre = r.alimento;
 
 INSERT INTO Ejercicio (nombre, grupo_muscular, bajo_impacto, requiere_equipo) VALUES
--- ---- ids 1 a 9: los de la semilla original -------------------------
-('Caminata rápida',                    'CARDIO',          true,  false),
-('Sentadilla',                         'PIERNAS',         false, false),
-('Flexiones de brazos',                'PECHO',           false, false),
-('Natación',                           'CUERPO_COMPLETO', true,  true),   -- requiere piscina
-('Bicicleta estática',                 'PIERNAS',         true,  true),
-('Plancha abdominal',                  'CORE',            true,  false),
-('Press de banca',                     'PECHO',           false, true),
-('Remo con mancuerna',                 'ESPALDA',         true,  true),
-('Burpees',                            'CUERPO_COMPLETO', false, false),
+('Caminata rápida', 'CARDIO', true, false),
+('Sentadilla', 'PIERNAS', false, false),
+('Flexiones de brazos', 'PECHO', false, false),
+('Natación', 'CUERPO_COMPLETO', true, true),
+('Bicicleta estática', 'PIERNAS', true, true),
+('Plancha abdominal', 'CORE', true, false),
+('Press de banca', 'PECHO', false, true),
+('Remo con mancuerna', 'ESPALDA', true, true),
+('Burpees', 'CUERPO_COMPLETO', false, false),
+('Flexiones inclinadas', 'PECHO', true, false),
+('Aperturas con mancuernas', 'PECHO', true, true),
+('Superman', 'ESPALDA', true, false),
+('Dominadas', 'ESPALDA', false, true),
+('Remo inclinado con dos mancuernas', 'ESPALDA', true, true),
+('Remo sentado en polea', 'ESPALDA', true, true),
+('Jalón al pecho agarre ancho', 'ESPALDA', true, true),
+('Extensiones lumbares', 'ESPALDA', true, true),
+('Círculos con los brazos', 'HOMBROS', true, false),
+('Press de hombros con mancuernas', 'HOMBROS', true, true),
+('Elevaciones laterales', 'HOMBROS', true, true),
+('Elevaciones frontales', 'HOMBROS', true, true),
+('Fondos en banco', 'BRAZOS', true, false),
+('Curl de bíceps con mancuernas', 'BRAZOS', true, true),
+('Curl martillo', 'BRAZOS', true, true),
+('Extensión de tríceps en polea', 'BRAZOS', true, true),
+('Sentadilla con peso corporal', 'PIERNAS', true, false),
+('Zancadas caminando', 'PIERNAS', true, false),
+('Subida al escalón con rodilla', 'PIERNAS', true, false),
+('Sentadilla con barra', 'PIERNAS', false, true),
+('Zancadas con mancuernas', 'PIERNAS', true, true),
+('Prensa de piernas', 'PIERNAS', true, true),
+('Elevación de talones de pie', 'PIERNAS', true, true),
+('Peso muerto a una pierna con pesa rusa', 'PIERNAS', false, true),
+('Puente de glúteos', 'GLUTEOS', true, false),
+('Puente de glúteos a una pierna', 'GLUTEOS', true, false),
+('Patada de glúteo', 'GLUTEOS', true, false),
+('Patadas de tijera', 'GLUTEOS', true, false),
+('Empuje de cadera con barra', 'GLUTEOS', false, true),
+('Abdominales crunch', 'CORE', true, false),
+('Bicho muerto', 'CORE', true, false),
+('Plancha lateral', 'CORE', true, false),
+('Giro ruso', 'CORE', true, false),
+('Abdominales bicicleta', 'CORE', true, false),
+('Escaladores', 'CARDIO', false, false),
+('Saltar lazo', 'CARDIO', false, true),
+('Trote en caminadora', 'CARDIO', false, true),
+('Caminata en caminadora', 'CARDIO', true, true),
+('Bicicleta reclinada', 'CARDIO', true, true),
+('Elíptica', 'CARDIO', true, true),
+('Remo estático', 'CARDIO', true, true),
+('Escaladora', 'CARDIO', false, true),
+('Flexiones con rodillas apoyadas', 'PECHO', true, false),
+('Flexiones declinadas', 'PECHO', false, false),
+('Flexiones diamante', 'PECHO', false, false),
+('Press inclinado con mancuernas', 'PECHO', true, true),
+('Cruce de poleas', 'PECHO', true, true),
+('Press de pecho en máquina', 'PECHO', true, true),
+('Fondos en paralelas', 'PECHO', false, true),
+('Remo invertido bajo una mesa', 'ESPALDA', true, false),
+('Ángeles en el piso', 'ESPALDA', true, false),
+('Nado en el piso (Y-T-W)', 'ESPALDA', true, false),
+('Remo con banda elástica', 'ESPALDA', true, true),
+('Peso muerto rumano con mancuernas', 'ESPALDA', false, true),
+('Remo con barra', 'ESPALDA', false, true),
+('Pullover con mancuerna', 'ESPALDA', true, true),
+('Flexiones pike', 'HOMBROS', false, false),
+('Toques de hombro en plancha', 'HOMBROS', true, false),
+('Elevaciones en Y boca abajo', 'HOMBROS', true, false),
+('Press Arnold', 'HOMBROS', true, true),
+('Pájaros con mancuernas', 'HOMBROS', true, true),
+('Face pull en polea', 'HOMBROS', true, true),
+('Encogimientos de hombros con mancuernas', 'HOMBROS', true, true),
+('Extensión de tríceps tras nuca con mancuerna', 'BRAZOS', true, true),
+('Patada de tríceps con mancuerna', 'BRAZOS', true, true),
+('Curl de bíceps con banda elástica', 'BRAZOS', true, true),
+('Curl con barra', 'BRAZOS', true, true),
+('Curl concentrado', 'BRAZOS', true, true),
+('Flexiones cerradas en pared', 'BRAZOS', true, false),
+('Sentadilla sumo', 'PIERNAS', true, false),
+('Sentadilla isométrica en pared', 'PIERNAS', true, false),
+('Zancada inversa', 'PIERNAS', true, false),
+('Zancada lateral', 'PIERNAS', true, false),
+('Elevación de talones sin peso', 'PIERNAS', true, false),
+('Sentadilla búlgara', 'PIERNAS', false, false),
+('Sentadilla con salto', 'PIERNAS', false, false),
+('Sentadilla goblet con mancuerna', 'PIERNAS', true, true),
+('Extensión de cuádriceps en máquina', 'PIERNAS', true, true),
+('Curl femoral en máquina', 'PIERNAS', true, true),
+('Hip thrust en el piso', 'GLUTEOS', true, false),
+('Patada lateral acostado', 'GLUTEOS', true, false),
+('Almeja (clamshell)', 'GLUTEOS', true, false),
+('Caminata lateral con banda', 'GLUTEOS', true, true),
+('Abducción de cadera en máquina', 'GLUTEOS', true, true),
+('Patada de glúteo en polea', 'GLUTEOS', true, true),
+('Elevaciones de piernas acostado', 'CORE', true, false),
+('Plancha con elevación de pierna', 'CORE', true, false),
+('Bird dog (cuadrupedia)', 'CORE', true, false),
+('Hollow hold', 'CORE', true, false),
+('Abdominales inversos', 'CORE', true, false),
+('Rueda abdominal', 'CORE', false, true),
+('Pallof press con banda', 'CORE', true, true),
+('Marcha en el sitio', 'CARDIO', true, false),
+('Jumping jacks', 'CARDIO', false, false),
+('Jumping jacks sin salto', 'CARDIO', true, false),
+('Rodillas arriba (skipping)', 'CARDIO', false, false),
+('Boxeo de sombra', 'CARDIO', true, false),
+('Baile aeróbico', 'CARDIO', true, false),
+('Subir y bajar escaleras', 'CARDIO', false, false),
+('Trote suave al aire libre', 'CARDIO', false, false),
+('Bicicleta al aire libre', 'CARDIO', true, true),
+('Sentadilla con press de hombros', 'CUERPO_COMPLETO', true, true),
+('Swing con pesa rusa', 'CUERPO_COMPLETO', false, true),
+('Oso caminando (bear crawl)', 'CUERPO_COMPLETO', false, false),
+('Levantarse del piso (get-up) sin peso', 'CUERPO_COMPLETO', true, false),
+('Thrusters con mancuernas', 'CUERPO_COMPLETO', false, true),
+('Yoga: saludo al sol', 'CUERPO_COMPLETO', true, false),
+('Pilates en colchoneta', 'CUERPO_COMPLETO', true, false),
+('Aeróbicos acuáticos', 'CUERPO_COMPLETO', true, true),
+('Tai chi', 'CUERPO_COMPLETO', true, false);
 
--- ---- PECHO -----------------------------------------------------------
-('Flexiones inclinadas',               'PECHO',           true,  false),  -- Incline_Push-Up
-('Aperturas con mancuernas',           'PECHO',           true,  true),   -- Dumbbell_Flyes
+INSERT INTO TipoComida (nombre, orden_dia) VALUES
+    ('Desayuno', 1),
+    ('Media mañana', 2),
+    ('Almuerzo', 3),
+    ('Merienda', 4),
+    ('Cena', 5);
 
--- ---- ESPALDA ---------------------------------------------------------
-('Superman',                           'ESPALDA',         true,  false),  -- Superman
-('Dominadas',                          'ESPALDA',         false, true),   -- Pullups (barra)
-('Remo inclinado con dos mancuernas',  'ESPALDA',         true,  true),   -- Bent_Over_Two-Dumbbell_Row
-('Remo sentado en polea',              'ESPALDA',         true,  true),   -- Seated_Cable_Rows
-('Jalón al pecho agarre ancho',        'ESPALDA',         true,  true),   -- Wide-Grip_Lat_Pulldown
-('Extensiones lumbares',               'ESPALDA',         true,  true),   -- Hyperextensions_Back_Extensions
+-- Reglas clínicas. Diabetes tipo 2, Hipotiroidismo y Sobrepeso (alias Obesidad) vienen de
+-- services (Type2DiabetesRule, HypothyroidismRule, OverweightRule); los límites son por 100 g
+-- de alimento. Artrosis, Dolor lumbar crónico, Osteoporosis y Colesterol alto son supuestos del grupo.
+INSERT INTO ReglaCondicion (id_condicion, tipo_regla, nutriente, valor_limite, descripcion)
+SELECT c.id_condicion, r.tipo, r.nutriente, r.valor, r.descripcion
+FROM (VALUES
+    ('Diabetes tipo 2', 'maximo_nutriente', 'carbohidratos', 30, 'Máximo 30 g de carbohidratos por 100 g; sin dulces ni ultraprocesados; kcal al 95 %; intensidad máxima moderada'),
+    ('Sobrepeso', 'maximo_nutriente', 'kcal', 500, 'Alimentos de hasta 500 kcal por 100 g; kcal al 85 %'),
+    ('Sobrepeso', 'solo_bajo_impacto', NULL, NULL, 'Solo bajo impacto, 3 series de máximo 10 repeticiones e intensidad máxima moderada'),
+    ('Obesidad', 'maximo_nutriente', 'kcal', 500, 'Alimentos de hasta 500 kcal por 100 g; kcal al 85 %'),
+    ('Obesidad', 'solo_bajo_impacto', NULL, NULL, 'Solo bajo impacto, 3 series de máximo 10 repeticiones e intensidad máxima moderada'),
+    ('Artrosis', 'solo_bajo_impacto', NULL, NULL, 'Sin saltos ni carrera para proteger las articulaciones'),
+    ('Dolor lumbar crónico', 'solo_bajo_impacto', NULL, NULL, 'Sin carga pesada sobre la columna'),
+    ('Osteoporosis', 'solo_bajo_impacto', NULL, NULL, 'Sin impactos que aumenten el riesgo de fractura'),
+    ('Colesterol alto', 'maximo_nutriente', 'grasas', 15, 'Máximo 15 g de grasa por 100 g de alimento')
+) AS r(condicion, tipo, nutriente, valor, descripcion)
+JOIN CondicionMedica c ON c.nombre = r.condicion;
 
--- ---- HOMBROS ---------------------------------------------------------
-('Círculos con los brazos',            'HOMBROS',         true,  false),  -- Arm_Circles
-('Press de hombros con mancuernas',    'HOMBROS',         true,  true),   -- Dumbbell_Shoulder_Press
-('Elevaciones laterales',              'HOMBROS',         true,  true),   -- Side_Lateral_Raise
-('Elevaciones frontales',              'HOMBROS',         true,  true),   -- Front_Dumbbell_Raise
 
--- ---- BRAZOS ----------------------------------------------------------
-('Fondos en banco',                    'BRAZOS',          true,  false),  -- Bench_Dips
-('Curl de bíceps con mancuernas',      'BRAZOS',          true,  true),   -- Dumbbell_Bicep_Curl
-('Curl martillo',                      'BRAZOS',          true,  true),   -- Hammer_Curls
-('Extensión de tríceps en polea',      'BRAZOS',          true,  true),   -- Triceps_Pushdown
+-- =====================================================================
+-- Instancias de prueba (datos ficticios)
+-- =====================================================================
 
--- ---- PIERNAS ---------------------------------------------------------
-('Sentadilla con peso corporal',       'PIERNAS',         true,  false),  -- Bodyweight_Squat
-('Zancadas caminando',                 'PIERNAS',         true,  false),  -- Bodyweight_Walking_Lunge
-('Subida al escalón con rodilla',      'PIERNAS',         true,  false),  -- Step-up_with_Knee_Raise
-('Sentadilla con barra',               'PIERNAS',         false, true),   -- Barbell_Squat
-('Zancadas con mancuernas',            'PIERNAS',         true,  true),   -- Dumbbell_Lunges
-('Prensa de piernas',                  'PIERNAS',         true,  true),   -- Leg_Press
-('Elevación de talones de pie',        'PIERNAS',         true,  true),   -- Standing_Calf_Raises
-('Peso muerto a una pierna con pesa rusa', 'PIERNAS',     false, true),   -- Kettlebell_One-Legged_Deadlift
+INSERT INTO Usuario (nombre, email, contrasena_hash, peso_kg, altura_cm, fecha_nacimiento, sexo, fecha_registro) VALUES
+    ('Laura Gómez',     'laura.gomez@nutritrack.test',     '65536:ZGVtby1zYWwtMDE=:ZGVtby1oYXNoLTAx', 62, 165, '1995-04-12', 'F', now() - interval '120 days'),
+    ('Carlos Mendoza',  'carlos.mendoza@nutritrack.test',  '65536:ZGVtby1zYWwtMDI=:ZGVtby1oYXNoLTAy', 98, 175, '1979-09-03', 'M', now() - interval '90 days'),
+    ('Mariana Ríos',    'mariana.rios@nutritrack.test',    '65536:ZGVtby1zYWwtMDM=:ZGVtby1oYXNoLTAz', 70, 160, '1987-11-20', 'F', now() - interval '100 days'),
+    ('Andrés Pérez',    'andres.perez@nutritrack.test',    '65536:ZGVtby1zYWwtMDQ=:ZGVtby1oYXNoLTA0', 72, 178, '2001-02-15', 'M', now() - interval '80 days'),
+    ('Sofía Herrera',   'sofia.herrera@nutritrack.test',   '65536:ZGVtby1zYWwtMDU=:ZGVtby1oYXNoLTA1', 58, 158, '1968-06-30', 'F', now() - interval '30 days'),
+    ('Julián Castro',   'julian.castro@nutritrack.test',   '65536:ZGVtby1zYWwtMDY=:ZGVtby1oYXNoLTA2', 80, 172, '1999-08-08', 'O', now() - interval '15 days'),
+    ('Valentina Ortiz', 'valentina.ortiz@nutritrack.test', '65536:ZGVtby1zYWwtMDc=:ZGVtby1oYXNoLTA3', 55, 163, '1993-01-25', 'F', now() - interval '60 days'),
+    ('Pedro Salcedo',   'pedro.salcedo@nutritrack.test',   '65536:ZGVtby1zYWwtMDg=:ZGVtby1oYXNoLTA4', 85, 170, '1961-03-10', 'M', now() - interval '75 days');
 
--- ---- GLUTEOS ---------------------------------------------------------
-('Puente de glúteos',                  'GLUTEOS',         true,  false),  -- Butt_Lift_Bridge
-('Puente de glúteos a una pierna',     'GLUTEOS',         true,  false),  -- Single_Leg_Glute_Bridge
-('Patada de glúteo',                   'GLUTEOS',         true,  false),  -- Glute_Kickback
-('Patadas de tijera',                  'GLUTEOS',         true,  false),  -- Flutter_Kicks
-('Empuje de cadera con barra',         'GLUTEOS',         false, true),   -- Barbell_Hip_Thrust
+-- Julián no completó el cuestionario: no tiene perfil.
+INSERT INTO PerfilUsuario (id_usuario, nivel_actividad, experiencia_ejercicio, objetivo_peso,
+                           dias_entrenamiento_semana, minutos_por_sesion, lugar_entrenamiento,
+                           tipo_dieta, comidas_al_dia)
+SELECT u.id_usuario, p.actividad, p.experiencia, p.objetivo, p.dias, p.minutos, p.lugar, p.dieta, p.comidas
+FROM (VALUES
+    ('laura.gomez@nutritrack.test',     'moderado',   'intermedio',   'mantener', 4, 60, 'gimnasio', 'OMNIVORA',     4),
+    ('carlos.mendoza@nutritrack.test',  'sedentario', 'principiante', 'bajar',    3, 30, 'casa',     'OMNIVORA',     3),
+    ('mariana.rios@nutritrack.test',    'ligero',     'principiante', 'bajar',    3, 40, 'casa',     'VEGETARIANA',  3),
+    ('andres.perez@nutritrack.test',    'muy_activo', 'avanzado',     'subir',    5, 75, 'gimnasio', 'OMNIVORA',     4),
+    ('sofia.herrera@nutritrack.test',   'ligero',     'intermedio',   'mantener', 4, 30, 'casa',     'FLEXITARIANA', 4),
+    ('valentina.ortiz@nutritrack.test', 'moderado',   'intermedio',   'mantener', 3, 45, 'gimnasio', 'VEGANA',       3),
+    ('pedro.salcedo@nutritrack.test',   'sedentario', 'principiante', 'bajar',    2, 30, 'casa',     'OMNIVORA',     3)
+) AS p(email, actividad, experiencia, objetivo, dias, minutos, lugar, dieta, comidas)
+JOIN Usuario u ON u.email = p.email;
 
--- ---- CORE ------------------------------------------------------------
-('Abdominales crunch',                 'CORE',            true,  false),  -- Crunches
-('Bicho muerto',                       'CORE',            true,  false),  -- Dead_Bug
-('Plancha lateral',                    'CORE',            true,  false),  -- Side_Bridge
-('Giro ruso',                          'CORE',            true,  false),  -- Russian_Twist
-('Abdominales bicicleta',              'CORE',            true,  false),  -- Air_Bike
+INSERT INTO Usuario_Condicion (id_usuario, id_condicion, fecha_diagnostico, observaciones)
+SELECT u.id_usuario, c.id_condicion, current_date - x.dias, x.obs
+FROM (VALUES
+    ('carlos.mendoza@nutritrack.test', 'Diabetes tipo 2', 900, 'Controlada con metformina'),
+    ('carlos.mendoza@nutritrack.test', 'Obesidad',        400, NULL),
+    ('mariana.rios@nutritrack.test',   'Hipotiroidismo',  1500, 'Toma levotiroxina en ayunas'),
+    ('sofia.herrera@nutritrack.test',  'Artrosis',        700, 'Rodilla derecha'),
+    ('sofia.herrera@nutritrack.test',  'Colesterol alto', 300, NULL),
+    ('pedro.salcedo@nutritrack.test',  'Sobrepeso',       200, NULL),
+    ('pedro.salcedo@nutritrack.test',  'Hipertensión',    1200, NULL)
+) AS x(email, condicion, dias, obs)
+JOIN Usuario u         ON u.email = x.email
+JOIN CondicionMedica c ON c.nombre = x.condicion;
 
--- ---- CARDIO ----------------------------------------------------------
-('Escaladores',                        'CARDIO',          false, false),  -- Mountain_Climbers
-('Saltar lazo',                        'CARDIO',          false, true),   -- Rope_Jumping
-('Trote en caminadora',                'CARDIO',          false, true),   -- Jogging_Treadmill
-('Caminata en caminadora',             'CARDIO',          true,  true),   -- Walking_Treadmill
-('Bicicleta reclinada',                'CARDIO',          true,  true),   -- Recumbent_Bike
-('Elíptica',                           'CARDIO',          true,  true),   -- Elliptical_Trainer
-('Remo estático',                      'CARDIO',          true,  true),   -- Rowing_Stationary
-('Escaladora',                         'CARDIO',          false, true);   -- Stairmaster
+INSERT INTO Usuario_Alergia (id_usuario, id_alergia, severidad, observaciones)
+SELECT u.id_usuario, a.id_alergia, x.severidad, x.obs
+FROM (VALUES
+    ('laura.gomez@nutritrack.test',     'Alergia al maní',            'severa',   'Lleva epinefrina'),
+    ('mariana.rios@nutritrack.test',    'Intolerancia a la lactosa',  'moderada', NULL),
+    ('andres.perez@nutritrack.test',    'Alergia a los crustáceos',   'severa',   NULL),
+    ('sofia.herrera@nutritrack.test',   'Alergia a los frutos secos', 'leve',     NULL),
+    ('valentina.ortiz@nutritrack.test', 'Alergia a la soya',          'severa',   NULL)
+) AS x(email, alergia, severidad, obs)
+JOIN Usuario u ON u.email = x.email
+JOIN Alergia a ON a.nombre = x.alergia;
+
+INSERT INTO Usuario_AlimentoExcluido (id_usuario, id_alimento)
+SELECT u.id_usuario, a.id_alimento
+FROM (VALUES
+    ('laura.gomez@nutritrack.test',     'Brócoli cocido'),
+    ('andres.perez@nutritrack.test',    'Hígado de res cocido'),
+    ('valentina.ortiz@nutritrack.test', 'Champiñones')
+) AS x(email, alimento)
+JOIN Usuario u  ON u.email = x.email
+JOIN Alimento a ON a.nombre = x.alimento;
+
+-- La última medición de cada usuario coincide con su peso actual.
+INSERT INTO Historial_IMC (id_usuario, peso_kg, altura_cm, fecha_registro)
+SELECT u.id_usuario, x.peso, x.altura, now() - make_interval(days => x.dias)
+FROM (VALUES
+    ('laura.gomez@nutritrack.test',     120, 63.0, 165), ('laura.gomez@nutritrack.test',     60, 62.5, 165), ('laura.gomez@nutritrack.test',     5, 62.0, 165),
+    ('carlos.mendoza@nutritrack.test',   90, 102,  175), ('carlos.mendoza@nutritrack.test',  60, 100,  175),
+    ('carlos.mendoza@nutritrack.test',   30, 99,   175), ('carlos.mendoza@nutritrack.test',   3, 98,   175),
+    ('mariana.rios@nutritrack.test',    100, 72,   160), ('mariana.rios@nutritrack.test',    50, 71,   160), ('mariana.rios@nutritrack.test',    10, 70,   160),
+    ('andres.perez@nutritrack.test',     80, 70,   178), ('andres.perez@nutritrack.test',     7, 72,   178),
+    ('sofia.herrera@nutritrack.test',    30, 58,   158),
+    ('julian.castro@nutritrack.test',    15, 80,   172),
+    ('valentina.ortiz@nutritrack.test',  60, 55.5, 163), ('valentina.ortiz@nutritrack.test', 20, 55,   163),
+    ('pedro.salcedo@nutritrack.test',    75, 87,   170), ('pedro.salcedo@nutritrack.test',   25, 85,   170)
+) AS x(email, dias, peso, altura)
+JOIN Usuario u ON u.email = x.email;
+
+-- kcal_objetivo como en DietPlanService: Mifflin-St Jeor x 1.2 y el ajuste de cada regla.
+-- Con condiciones médicas el servicio usa dieta omnívora.
+INSERT INTO PlanDieta (id_usuario, fecha_generacion, kcal_objetivo, tipo_dieta, activo)
+SELECT u.id_usuario, current_date - x.dias, x.kcal, x.dieta, x.activo
+FROM (VALUES
+    ('laura.gomez@nutritrack.test',      5, 1602.3, 'OMNIVORA', true),
+    ('carlos.mendoza@nutritrack.test',  90, 1825.4, 'OMNIVORA', false),
+    ('carlos.mendoza@nutritrack.test',   3, 1786.6, 'OMNIVORA', true),
+    ('mariana.rios@nutritrack.test',    10, 1370.9, 'OMNIVORA', true),
+    ('andres.perez@nutritrack.test',     7, 2055.0, 'OMNIVORA', true),
+    ('sofia.herrera@nutritrack.test',   30, 1339.8, 'OMNIVORA', true),
+    ('valentina.ortiz@nutritrack.test', 20, 1491.3, 'VEGANA',   true),
+    ('pedro.salcedo@nutritrack.test',   25, 1624.4, 'OMNIVORA', true)
+) AS x(email, dias, kcal, dieta, activo)
+JOIN Usuario u ON u.email = x.email;
+
+-- Los planes respetan alergias, alimentos excluidos y reglas de cada condición.
+INSERT INTO PlanDieta_Alimento (id_plan, id_alimento, id_tipo_comida, cantidad_g)
+SELECT p.id_plan, a.id_alimento, t.id_tipo_comida, x.gramos
+FROM (VALUES
+    ('laura.gomez@nutritrack.test', true, 1, 'Huevo revuelto', 120),
+    ('laura.gomez@nutritrack.test', true, 1, 'Arepa de maíz blanco', 80),
+    ('laura.gomez@nutritrack.test', true, 3, 'Arroz blanco cocido', 150),
+    ('laura.gomez@nutritrack.test', true, 3, 'Pechuga de pollo cocida', 150),
+    ('laura.gomez@nutritrack.test', true, 3, 'Ensalada mixta', 100),
+    ('laura.gomez@nutritrack.test', true, 4, 'Yogur natural sin azúcar', 150),
+    ('laura.gomez@nutritrack.test', true, 4, 'Banano', 100),
+    ('laura.gomez@nutritrack.test', true, 5, 'Tilapia cocida', 150),
+    ('laura.gomez@nutritrack.test', true, 5, 'Papa cocida', 150),
+
+    ('carlos.mendoza@nutritrack.test', false, 1, 'Huevo cocido', 120),
+    ('carlos.mendoza@nutritrack.test', false, 3, 'Pechuga de pollo cocida', 150),
+    ('carlos.mendoza@nutritrack.test', false, 3, 'Arroz integral cocido', 120),
+    ('carlos.mendoza@nutritrack.test', false, 5, 'Atún en agua', 120),
+    ('carlos.mendoza@nutritrack.test', false, 5, 'Ensalada mixta', 150),
+
+    ('carlos.mendoza@nutritrack.test', true, 1, 'Huevo cocido', 100),
+    ('carlos.mendoza@nutritrack.test', true, 1, 'Queso campesino', 40),
+    ('carlos.mendoza@nutritrack.test', true, 1, 'Papaya', 150),
+    ('carlos.mendoza@nutritrack.test', true, 3, 'Pechuga de pollo cocida', 150),
+    ('carlos.mendoza@nutritrack.test', true, 3, 'Lenteja cocida', 150),
+    ('carlos.mendoza@nutritrack.test', true, 3, 'Ensalada mixta', 150),
+    ('carlos.mendoza@nutritrack.test', true, 4, 'Yogur natural sin azúcar', 150),
+    ('carlos.mendoza@nutritrack.test', true, 4, 'Manzana', 100),
+    ('carlos.mendoza@nutritrack.test', true, 5, 'Tilapia cocida', 150),
+    ('carlos.mendoza@nutritrack.test', true, 5, 'Brócoli cocido', 150),
+    ('carlos.mendoza@nutritrack.test', true, 5, 'Papa cocida', 100),
+
+    ('mariana.rios@nutritrack.test', true, 1, 'Leche deslactosada', 200),
+    ('mariana.rios@nutritrack.test', true, 1, 'Avena en hojuelas', 40),
+    ('mariana.rios@nutritrack.test', true, 3, 'Lenteja cocida', 150),
+    ('mariana.rios@nutritrack.test', true, 3, 'Arroz integral cocido', 100),
+    ('mariana.rios@nutritrack.test', true, 3, 'Ensalada mixta', 100),
+    ('mariana.rios@nutritrack.test', true, 4, 'Manzana', 120),
+    ('mariana.rios@nutritrack.test', true, 5, 'Huevo cocido', 100),
+    ('mariana.rios@nutritrack.test', true, 5, 'Brócoli cocido', 150),
+    ('mariana.rios@nutritrack.test', true, 5, 'Papa cocida', 100),
+
+    ('andres.perez@nutritrack.test', true, 1, 'Avena en hojuelas', 80),
+    ('andres.perez@nutritrack.test', true, 1, 'Leche entera', 250),
+    ('andres.perez@nutritrack.test', true, 1, 'Banano', 120),
+    ('andres.perez@nutritrack.test', true, 3, 'Arroz blanco cocido', 250),
+    ('andres.perez@nutritrack.test', true, 3, 'Carne de res magra cocida', 150),
+    ('andres.perez@nutritrack.test', true, 3, 'Fríjol rojo cocido', 150),
+    ('andres.perez@nutritrack.test', true, 4, 'Maní tostado', 40),
+    ('andres.perez@nutritrack.test', true, 4, 'Yogur griego natural', 170),
+    ('andres.perez@nutritrack.test', true, 5, 'Pasta cocida', 200),
+    ('andres.perez@nutritrack.test', true, 5, 'Pechuga de pollo cocida', 180),
+
+    ('sofia.herrera@nutritrack.test', true, 1, 'Pan integral', 50),
+    ('sofia.herrera@nutritrack.test', true, 1, 'Huevo cocido', 50),
+    ('sofia.herrera@nutritrack.test', true, 1, 'Papaya', 150),
+    ('sofia.herrera@nutritrack.test', true, 3, 'Arroz integral cocido', 120),
+    ('sofia.herrera@nutritrack.test', true, 3, 'Tilapia cocida', 150),
+    ('sofia.herrera@nutritrack.test', true, 3, 'Ensalada mixta', 150),
+    ('sofia.herrera@nutritrack.test', true, 4, 'Yogur natural sin azúcar', 150),
+    ('sofia.herrera@nutritrack.test', true, 5, 'Pechuga de pavo cocida', 120),
+    ('sofia.herrera@nutritrack.test', true, 5, 'Ahuyama cocida', 150),
+
+    ('valentina.ortiz@nutritrack.test', true, 1, 'Avena en hojuelas', 60),
+    ('valentina.ortiz@nutritrack.test', true, 1, 'Bebida de almendras sin azúcar', 250),
+    ('valentina.ortiz@nutritrack.test', true, 1, 'Banano', 100),
+    ('valentina.ortiz@nutritrack.test', true, 3, 'Quinua cocida', 180),
+    ('valentina.ortiz@nutritrack.test', true, 3, 'Garbanzo cocido', 150),
+    ('valentina.ortiz@nutritrack.test', true, 3, 'Ensalada mixta', 150),
+    ('valentina.ortiz@nutritrack.test', true, 5, 'Lenteja cocida', 200),
+    ('valentina.ortiz@nutritrack.test', true, 5, 'Arroz integral cocido', 150),
+    ('valentina.ortiz@nutritrack.test', true, 5, 'Aguacate', 70),
+
+    ('pedro.salcedo@nutritrack.test', true, 1, 'Huevo cocido', 100),
+    ('pedro.salcedo@nutritrack.test', true, 1, 'Arepa de maíz blanco', 80),
+    ('pedro.salcedo@nutritrack.test', true, 1, 'Papaya', 150),
+    ('pedro.salcedo@nutritrack.test', true, 3, 'Pechuga de pollo cocida', 150),
+    ('pedro.salcedo@nutritrack.test', true, 3, 'Arroz integral cocido', 120),
+    ('pedro.salcedo@nutritrack.test', true, 3, 'Ensalada mixta', 150),
+    ('pedro.salcedo@nutritrack.test', true, 4, 'Manzana', 120),
+    ('pedro.salcedo@nutritrack.test', true, 5, 'Merluza cocida', 150),
+    ('pedro.salcedo@nutritrack.test', true, 5, 'Papa cocida', 120),
+    ('pedro.salcedo@nutritrack.test', true, 5, 'Brócoli cocido', 100)
+) AS x(email, activo, orden, alimento, gramos)
+JOIN Usuario u     ON u.email = x.email
+JOIN PlanDieta p   ON p.id_usuario = u.id_usuario AND p.activo = x.activo
+JOIN Alimento a    ON a.nombre = x.alimento
+JOIN TipoComida t  ON t.orden_dia = x.orden;
+
+-- Cada rutina se basa en una medición; la activa usa la última.
+INSERT INTO RutinaEjercicio (fecha_generacion, nivel_intensidad, activa, id_historial_base, id_plan_dieta)
+SELECT current_date - x.dias, x.intensidad, x.activa, h.id_historial, p.id_plan
+FROM (VALUES
+    ('laura.gomez@nutritrack.test',      5, 'moderado', true),
+    ('carlos.mendoza@nutritrack.test',  90, 'bajo',     false),
+    ('carlos.mendoza@nutritrack.test',   3, 'bajo',     true),
+    ('mariana.rios@nutritrack.test',    10, 'moderado', true),
+    ('andres.perez@nutritrack.test',     7, 'alto',     true),
+    ('sofia.herrera@nutritrack.test',   30, 'bajo',     true),
+    ('valentina.ortiz@nutritrack.test', 20, 'moderado', true),
+    ('pedro.salcedo@nutritrack.test',   25, 'bajo',     true)
+) AS x(email, dias, intensidad, activa)
+JOIN Usuario u       ON u.email = x.email
+JOIN Historial_IMC h ON h.id_usuario = u.id_usuario
+                    AND h.fecha_registro::date = current_date - x.dias
+LEFT JOIN PlanDieta p ON p.id_usuario = u.id_usuario AND p.activo = x.activa;
+
+CREATE TEMP TABLE semilla_rutina ON COMMIT DROP AS
+SELECT u.email, re.id_rutina, re.activa
+FROM RutinaEjercicio re
+JOIN Historial_IMC h ON h.id_historial = re.id_historial_base
+JOIN Usuario u       ON u.id_usuario = h.id_usuario;
+
+-- CARDIO y CORE por tiempo (segundos); el resto por repeticiones, como ExerciseRoutineService.
+-- Quien tiene una regla de solo bajo impacto solo recibe ejercicios de bajo impacto.
+CREATE TEMP TABLE semilla_ejercicio (email text, activa boolean, ejercicio text, tipo char(1), series int, valor int) ON COMMIT DROP;
+INSERT INTO semilla_ejercicio VALUES
+    ('laura.gomez@nutritrack.test',     true,  'Sentadilla',                    'R', 4, 12),
+    ('laura.gomez@nutritrack.test',     true,  'Press de banca',                'R', 4, 10),
+    ('laura.gomez@nutritrack.test',     true,  'Remo con mancuerna',            'R', 4, 12),
+    ('laura.gomez@nutritrack.test',     true,  'Plancha abdominal',             'T', 3, 45),
+    ('laura.gomez@nutritrack.test',     true,  'Elíptica',                      'T', 1, 900),
+    ('carlos.mendoza@nutritrack.test',  false, 'Caminata rápida',               'T', 1, 1200),
+    ('carlos.mendoza@nutritrack.test',  false, 'Superman',                      'R', 3, 10),
+    ('carlos.mendoza@nutritrack.test',  false, 'Bicho muerto',                  'T', 3, 30),
+    ('carlos.mendoza@nutritrack.test',  true,  'Caminata rápida',               'T', 1, 1800),
+    ('carlos.mendoza@nutritrack.test',  true,  'Sentadilla con peso corporal',  'R', 3, 10),
+    ('carlos.mendoza@nutritrack.test',  true,  'Flexiones inclinadas',          'R', 3, 8),
+    ('carlos.mendoza@nutritrack.test',  true,  'Puente de glúteos',             'R', 3, 10),
+    ('carlos.mendoza@nutritrack.test',  true,  'Plancha abdominal',             'T', 3, 20),
+    ('mariana.rios@nutritrack.test',    true,  'Zancadas caminando',            'R', 3, 10),
+    ('mariana.rios@nutritrack.test',    true,  'Superman',                      'R', 3, 10),
+    ('mariana.rios@nutritrack.test',    true,  'Fondos en banco',               'R', 3, 10),
+    ('mariana.rios@nutritrack.test',    true,  'Plancha lateral',               'T', 3, 30),
+    ('mariana.rios@nutritrack.test',    true,  'Marcha en el sitio',            'T', 1, 900),
+    ('andres.perez@nutritrack.test',    true,  'Sentadilla con barra',          'R', 5, 8),
+    ('andres.perez@nutritrack.test',    true,  'Dominadas',                     'R', 4, 8),
+    ('andres.perez@nutritrack.test',    true,  'Press de banca',                'R', 4, 8),
+    ('andres.perez@nutritrack.test',    true,  'Trote en caminadora',           'T', 1, 1200),
+    ('andres.perez@nutritrack.test',    true,  'Escaladores',                   'T', 3, 40),
+    ('sofia.herrera@nutritrack.test',   true,  'Caminata rápida',               'T', 1, 1500),
+    ('sofia.herrera@nutritrack.test',   true,  'Sentadilla con peso corporal',  'R', 2, 10),
+    ('sofia.herrera@nutritrack.test',   true,  'Puente de glúteos',             'R', 3, 12),
+    ('sofia.herrera@nutritrack.test',   true,  'Bird dog (cuadrupedia)',        'T', 3, 30),
+    ('sofia.herrera@nutritrack.test',   true,  'Tai chi',                       'T', 1, 1200),
+    ('valentina.ortiz@nutritrack.test', true,  'Prensa de piernas',             'R', 4, 12),
+    ('valentina.ortiz@nutritrack.test', true,  'Jalón al pecho agarre ancho',   'R', 4, 12),
+    ('valentina.ortiz@nutritrack.test', true,  'Curl de bíceps con mancuernas', 'R', 3, 12),
+    ('valentina.ortiz@nutritrack.test', true,  'Elíptica',                      'T', 1, 1200),
+    ('valentina.ortiz@nutritrack.test', true,  'Plancha abdominal',             'T', 3, 40),
+    ('pedro.salcedo@nutritrack.test',   true,  'Marcha en el sitio',            'T', 1, 1200),
+    ('pedro.salcedo@nutritrack.test',   true,  'Sentadilla con peso corporal',  'R', 3, 10),
+    ('pedro.salcedo@nutritrack.test',   true,  'Círculos con los brazos',       'R', 3, 10),
+    ('pedro.salcedo@nutritrack.test',   true,  'Puente de glúteos',             'R', 3, 10),
+    ('pedro.salcedo@nutritrack.test',   true,  'Bicho muerto',                  'T', 3, 30);
+
+INSERT INTO RutinaEjercicio_Repeticiones (id_rutina, id_ejercicio, series, repeticiones)
+SELECT r.id_rutina, e.id_ejercicio, s.series, s.valor
+FROM semilla_ejercicio s
+JOIN semilla_rutina r ON r.email = s.email AND r.activa = s.activa
+JOIN Ejercicio e      ON e.nombre = s.ejercicio
+WHERE s.tipo = 'R';
+
+INSERT INTO RutinaEjercicio_Tiempo (id_rutina, id_ejercicio, series, duracion_segundos)
+SELECT r.id_rutina, e.id_ejercicio, s.series, s.valor
+FROM semilla_ejercicio s
+JOIN semilla_rutina r ON r.email = s.email AND r.activa = s.activa
+JOIN Ejercicio e      ON e.nombre = s.ejercicio
+WHERE s.tipo = 'T';
+
+INSERT INTO RutinaEjercicio_Condicion (id_rutina, id_condicion, restriccion_aplicada)
+SELECT r.id_rutina, c.id_condicion, x.restriccion
+FROM (VALUES
+    ('carlos.mendoza@nutritrack.test', 'Diabetes tipo 2', 'Sin dulces ni ultraprocesados, baja en carbohidratos e intensidad máxima moderada'),
+    ('carlos.mendoza@nutritrack.test', 'Obesidad',        'Solo bajo impacto, 3 series de máximo 10 repeticiones e intensidad máxima moderada'),
+    ('mariana.rios@nutritrack.test',   'Hipotiroidismo',  'Sin dulces ni ultraprocesados, carbohidratos y proteínas al 75 % e intensidad máxima moderada'),
+    ('sofia.herrera@nutritrack.test',  'Artrosis',        'Sin saltos ni carrera para proteger las articulaciones'),
+    ('pedro.salcedo@nutritrack.test',  'Sobrepeso',       'Solo bajo impacto, 3 series de máximo 10 repeticiones e intensidad máxima moderada'),
+    ('pedro.salcedo@nutritrack.test',  'Hipertensión',    'Sin restricciones')
+) AS x(email, condicion, restriccion)
+JOIN semilla_rutina r  ON r.email = x.email AND r.activa
+JOIN CondicionMedica c ON c.nombre = x.condicion;
+
+-- Sesiones de las últimas 4 semanas con distinto cumplimiento
+-- (Carlos y Pedro quedan por debajo del 50 %).
+INSERT INTO SeguimientoRutina (id_rutina, fecha_sesion, duracion_min, completada, observaciones)
+SELECT r.id_rutina,
+       current_date - g,
+       CASE WHEN c.completada THEN x.minutos ELSE greatest(x.minutos / 3, 5) END,
+       c.completada,
+       CASE WHEN c.completada THEN NULL ELSE 'Sesión incompleta' END
+FROM (VALUES
+    ('laura.gomez@nutritrack.test',     2, 10, false, 60),
+    ('carlos.mendoza@nutritrack.test',  2,  6, true,  30),
+    ('mariana.rios@nutritrack.test',    3,  9, false, 40),
+    ('andres.perez@nutritrack.test',    1,  7, false, 75),
+    ('sofia.herrera@nutritrack.test',   3,  2, true,  30),
+    ('valentina.ortiz@nutritrack.test', 2,  8, false, 45),
+    ('pedro.salcedo@nutritrack.test',   4, 12, true,  30)
+) AS x(email, paso, k, solo_multiplos, minutos)
+JOIN semilla_rutina r ON r.email = x.email AND r.activa
+CROSS JOIN LATERAL generate_series(0, 27, x.paso) AS g
+CROSS JOIN LATERAL (SELECT CASE WHEN x.solo_multiplos THEN g % x.k = 0
+                                ELSE g % x.k <> 0 END AS completada) c;
+
+-- Consumos de los últimos días (Pedro no ha registrado ninguno).
+CREATE TEMP TABLE semilla_consumo (email text, dias int, hora time, nivel numeric, alimento text, gramos numeric) ON COMMIT DROP;
+INSERT INTO semilla_consumo VALUES
+    ('laura.gomez@nutritrack.test', 0, '07:30', 0.92, 'Huevo revuelto', 120),
+    ('laura.gomez@nutritrack.test', 0, '07:30', 0.92, 'Arepa de maíz blanco', 80),
+    ('laura.gomez@nutritrack.test', 0, '12:45', 0.88, 'Arroz blanco cocido', 150),
+    ('laura.gomez@nutritrack.test', 0, '12:45', 0.88, 'Pechuga de pollo cocida', 140),
+    ('laura.gomez@nutritrack.test', 0, '12:45', 0.88, 'Ensalada mixta', 100),
+    ('laura.gomez@nutritrack.test', 1, '07:40', 0.90, 'Yogur natural sin azúcar', 150),
+    ('laura.gomez@nutritrack.test', 1, '07:40', 0.90, 'Banano', 110),
+    ('laura.gomez@nutritrack.test', 1, '19:30', 0.85, 'Tilapia cocida', 160),
+    ('laura.gomez@nutritrack.test', 1, '19:30', 0.85, 'Papa cocida', 150),
+    ('laura.gomez@nutritrack.test', 3, '13:00', 0.80, 'Pasta cocida', 200),
+    ('laura.gomez@nutritrack.test', 3, '13:00', 0.80, 'Carne molida de res cocida', 100),
+    ('laura.gomez@nutritrack.test', 7, '20:00', 0.75, 'Pizza de queso', 180),
+
+    ('carlos.mendoza@nutritrack.test', 0, '08:00', 0.87, 'Pan blanco', 60),
+    ('carlos.mendoza@nutritrack.test', 0, '08:00', 0.87, 'Queso campesino', 40),
+    ('carlos.mendoza@nutritrack.test', 0, '08:00', 0.87, 'Chocolate de mesa', 20),
+    ('carlos.mendoza@nutritrack.test', 0, '13:00', 0.82, 'Arroz blanco cocido', 200),
+    ('carlos.mendoza@nutritrack.test', 0, '13:00', 0.82, 'Carne de res magra cocida', 150),
+    ('carlos.mendoza@nutritrack.test', 0, '13:00', 0.82, 'Plátano maduro cocido', 120),
+    ('carlos.mendoza@nutritrack.test', 1, '12:30', 0.90, 'Lenteja cocida', 150),
+    ('carlos.mendoza@nutritrack.test', 1, '12:30', 0.90, 'Arroz blanco cocido', 150),
+    ('carlos.mendoza@nutritrack.test', 1, '12:30', 0.90, 'Pechuga de pollo cocida', 120),
+    ('carlos.mendoza@nutritrack.test', 2, '16:00', 0.78, 'Gaseosa', 350),
+    ('carlos.mendoza@nutritrack.test', 2, '16:00', 0.78, 'Galletas dulces', 50),
+    ('carlos.mendoza@nutritrack.test', 4, '20:00', 0.84, 'Empanada de carne', 150),
+    ('carlos.mendoza@nutritrack.test', 6, '08:00', 0.91, 'Huevo cocido', 100),
+    ('carlos.mendoza@nutritrack.test', 6, '08:00', 0.91, 'Papaya', 150),
+
+    ('mariana.rios@nutritrack.test', 0, '07:15', 0.89, 'Leche deslactosada', 200),
+    ('mariana.rios@nutritrack.test', 0, '07:15', 0.89, 'Avena en hojuelas', 40),
+    ('mariana.rios@nutritrack.test', 0, '07:15', 0.89, 'Banano', 100),
+    ('mariana.rios@nutritrack.test', 1, '12:30', 0.86, 'Lenteja cocida', 150),
+    ('mariana.rios@nutritrack.test', 1, '12:30', 0.86, 'Arroz integral cocido', 100),
+    ('mariana.rios@nutritrack.test', 1, '12:30', 0.86, 'Ensalada mixta', 100),
+    ('mariana.rios@nutritrack.test', 2, '07:20', 0.88, 'Arepa de maíz blanco', 80),
+    ('mariana.rios@nutritrack.test', 2, '07:20', 0.88, 'Huevo cocido', 50),
+    ('mariana.rios@nutritrack.test', 3, '19:00', 0.80, 'Pan blanco', 50),
+    ('mariana.rios@nutritrack.test', 3, '19:00', 0.80, 'Banano', 100),
+    ('mariana.rios@nutritrack.test', 5, '12:00', 0.83, 'Arroz blanco cocido', 150),
+    ('mariana.rios@nutritrack.test', 5, '12:00', 0.83, 'Fríjol rojo cocido', 150),
+
+    ('andres.perez@nutritrack.test', 0, '06:30', 0.93, 'Avena en hojuelas', 80),
+    ('andres.perez@nutritrack.test', 0, '06:30', 0.93, 'Leche entera', 250),
+    ('andres.perez@nutritrack.test', 0, '06:30', 0.93, 'Banano', 120),
+    ('andres.perez@nutritrack.test', 0, '13:00', 0.90, 'Arroz blanco cocido', 250),
+    ('andres.perez@nutritrack.test', 0, '13:00', 0.90, 'Carne de res magra cocida', 150),
+    ('andres.perez@nutritrack.test', 0, '13:00', 0.90, 'Fríjol rojo cocido', 150),
+    ('andres.perez@nutritrack.test', 0, '17:00', 0.87, 'Maní tostado', 40),
+    ('andres.perez@nutritrack.test', 0, '17:00', 0.87, 'Yogur griego natural', 170),
+    ('andres.perez@nutritrack.test', 1, '20:00', 0.91, 'Pasta cocida', 220),
+    ('andres.perez@nutritrack.test', 1, '20:00', 0.91, 'Pechuga de pollo cocida', 180),
+    ('andres.perez@nutritrack.test', 2, '13:00', 0.88, 'Arroz con pollo', 350),
+
+    ('sofia.herrera@nutritrack.test', 0, '08:00', 0.90, 'Pan integral', 50),
+    ('sofia.herrera@nutritrack.test', 0, '08:00', 0.90, 'Huevo cocido', 50),
+    ('sofia.herrera@nutritrack.test', 0, '08:00', 0.90, 'Papaya', 150),
+    ('sofia.herrera@nutritrack.test', 2, '12:30', 0.85, 'Arroz integral cocido', 120),
+    ('sofia.herrera@nutritrack.test', 2, '12:30', 0.85, 'Tilapia cocida', 150),
+    ('sofia.herrera@nutritrack.test', 2, '12:30', 0.85, 'Ensalada mixta', 150),
+    ('sofia.herrera@nutritrack.test', 4, '19:30', 0.81, 'Pechuga de pavo cocida', 120),
+    ('sofia.herrera@nutritrack.test', 4, '19:30', 0.81, 'Ahuyama cocida', 150),
+
+    ('julian.castro@nutritrack.test', 0, '13:30', 0.76, 'Hamburguesa completa', 250),
+    ('julian.castro@nutritrack.test', 0, '13:30', 0.76, 'Papa a la francesa', 120),
+    ('julian.castro@nutritrack.test', 0, '13:30', 0.76, 'Gaseosa', 400),
+    ('julian.castro@nutritrack.test', 2, '09:00', 0.79, 'Pan de bono', 80),
+    ('julian.castro@nutritrack.test', 2, '09:00', 0.79, 'Kumis', 200),
+
+    ('valentina.ortiz@nutritrack.test', 0, '07:00', 0.90, 'Avena en hojuelas', 60),
+    ('valentina.ortiz@nutritrack.test', 0, '07:00', 0.90, 'Bebida de almendras sin azúcar', 250),
+    ('valentina.ortiz@nutritrack.test', 0, '07:00', 0.90, 'Banano', 100),
+    ('valentina.ortiz@nutritrack.test', 0, '12:30', 0.87, 'Quinua cocida', 180),
+    ('valentina.ortiz@nutritrack.test', 0, '12:30', 0.87, 'Garbanzo cocido', 150),
+    ('valentina.ortiz@nutritrack.test', 0, '12:30', 0.87, 'Ensalada mixta', 150),
+    ('valentina.ortiz@nutritrack.test', 1, '19:00', 0.85, 'Lenteja cocida', 200),
+    ('valentina.ortiz@nutritrack.test', 1, '19:00', 0.85, 'Arroz integral cocido', 150),
+    ('valentina.ortiz@nutritrack.test', 1, '19:00', 0.85, 'Aguacate', 70),
+    ('valentina.ortiz@nutritrack.test', 6, '12:00', 0.82, 'Hummus', 80),
+    ('valentina.ortiz@nutritrack.test', 6, '12:00', 0.82, 'Pan integral', 60);
+
+INSERT INTO RegistroConsumo (id_usuario, kcal_estimadas, nivel_estimacion, fecha_hora)
+SELECT DISTINCT u.id_usuario, 0, s.nivel, (current_date - s.dias) + s.hora
+FROM semilla_consumo s
+JOIN Usuario u ON u.email = s.email;
+
+INSERT INTO RegistroConsumo_Alimento (id_registro, id_alimento, gramos_estimados)
+SELECT r.id_registro, a.id_alimento, s.gramos
+FROM semilla_consumo s
+JOIN Usuario u         ON u.email = s.email
+JOIN RegistroConsumo r ON r.id_usuario = u.id_usuario
+                      AND r.fecha_hora = (current_date - s.dias) + s.hora
+JOIN Alimento a        ON a.nombre = s.alimento;
+
+UPDATE RegistroConsumo r
+SET kcal_estimadas = d.total
+FROM (SELECT l.id_registro, ROUND(SUM(l.gramos_estimados * a.calorias_100g / 100), 2) AS total
+      FROM RegistroConsumo_Alimento l
+      JOIN Alimento a ON a.id_alimento = l.id_alimento
+      GROUP BY l.id_registro) d
+WHERE d.id_registro = r.id_registro;
+
+COMMIT;
