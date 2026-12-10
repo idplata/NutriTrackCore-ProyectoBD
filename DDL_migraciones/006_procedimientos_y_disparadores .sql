@@ -171,8 +171,6 @@ $$;
 -- integrante del grupo en esta sección.
 -- =====================================================================
 
--- 006_disparadores.sql
--- Requiere la 009 (RutinaEjercicio sin id_usuario).
 
 -- TRIGGER 1 (BEFORE): un plan no puede incluir un alimento que cause una alergia del usuario.
 CREATE OR REPLACE FUNCTION validar_alergia_plan() RETURNS trigger AS $$
@@ -243,11 +241,23 @@ CREATE TRIGGER t_bajo_impacto_tiempo
     FOR EACH ROW EXECUTE FUNCTION validar_bajo_impacto();
 
 
--- TRIGGER 3 (AFTER, bitácora): cada cambio de peso o altura queda en Historial_IMC.
+-- TRIGGER 3 (AFTER, bitácora): registra la medición solo si es distinta de la última del historial.
 CREATE OR REPLACE FUNCTION registrar_medicion() RETURNS trigger AS $$
+DECLARE
+    v_peso   numeric;
+    v_altura numeric;
 BEGIN
-    INSERT INTO Historial_IMC (id_usuario, peso_kg, altura_cm, fecha_registro)
-    VALUES (NEW.id_usuario, NEW.peso_kg, NEW.altura_cm, now());
+    SELECT h.peso_kg, h.altura_cm INTO v_peso, v_altura
+    FROM Historial_IMC h
+    WHERE h.id_usuario = NEW.id_usuario
+    ORDER BY h.fecha_registro DESC, h.id_historial DESC
+    LIMIT 1;
+
+    IF NOT FOUND OR v_peso <> NEW.peso_kg OR v_altura <> NEW.altura_cm THEN
+        INSERT INTO Historial_IMC (id_usuario, peso_kg, altura_cm, fecha_registro)
+        VALUES (NEW.id_usuario, NEW.peso_kg, NEW.altura_cm, now());
+    END IF;
+
     RETURN NULL;
 END; $$ LANGUAGE plpgsql;
 
@@ -261,3 +271,25 @@ CREATE TRIGGER t_medicion_cambio
     WHEN (OLD.peso_kg IS DISTINCT FROM NEW.peso_kg
        OR OLD.altura_cm IS DISTINCT FROM NEW.altura_cm)
     EXECUTE FUNCTION registrar_medicion();
+
+-- TRIGGER 4 (BEFORE): sin condiciones médicas, el plan debe tener la dieta del perfil del usuario.
+CREATE OR REPLACE FUNCTION validar_dieta_plan() RETURNS trigger AS $$
+DECLARE
+    v_dieta varchar;
+BEGIN
+    SELECT tipo_dieta INTO v_dieta
+    FROM PerfilUsuario
+    WHERE id_usuario = NEW.id_usuario;
+
+    IF FOUND AND v_dieta <> NEW.tipo_dieta
+       AND NOT EXISTS (SELECT 1 FROM Usuario_Condicion WHERE id_usuario = NEW.id_usuario) THEN
+        RAISE EXCEPTION 'el plan debe ser % como el perfil del usuario %, no %',
+            v_dieta, NEW.id_usuario, NEW.tipo_dieta;
+    END IF;
+
+    RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_dieta_plan
+    BEFORE INSERT ON PlanDieta
+    FOR EACH ROW EXECUTE FUNCTION validar_dieta_plan();
