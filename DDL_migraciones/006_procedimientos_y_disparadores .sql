@@ -170,3 +170,94 @@ $$;
 -- dieta y ejercicios de bajo impacto en la rutina) los agrega otro
 -- integrante del grupo en esta sección.
 -- =====================================================================
+
+-- 006_disparadores.sql
+-- Requiere la 009 (RutinaEjercicio sin id_usuario).
+
+-- TRIGGER 1 (BEFORE): un plan no puede incluir un alimento que cause una alergia del usuario.
+CREATE OR REPLACE FUNCTION validar_alergia_plan() RETURNS trigger AS $$
+DECLARE
+    v_alergia varchar;
+BEGIN
+    SELECT al.nombre INTO v_alergia
+    FROM PlanDieta p
+    JOIN Usuario_Alergia ua  ON ua.id_usuario = p.id_usuario
+    JOIN Alergia_Alimento aa ON aa.id_alergia = ua.id_alergia
+                            AND aa.id_alimento = NEW.id_alimento
+    JOIN Alergia al          ON al.id_alergia = ua.id_alergia
+    WHERE p.id_plan = NEW.id_plan
+    LIMIT 1;
+
+    IF FOUND THEN
+        RAISE EXCEPTION 'el alimento % no puede ir en el plan %: el usuario tiene "%"',
+            NEW.id_alimento, NEW.id_plan, v_alergia;
+    END IF;
+
+    RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_alergia_plan
+    BEFORE INSERT OR UPDATE OF id_plan, id_alimento ON PlanDieta_Alimento
+    FOR EACH ROW EXECUTE FUNCTION validar_alergia_plan();
+
+
+-- TRIGGER 2 (BEFORE): con una condición "solo bajo impacto" no se permiten ejercicios de alto impacto.
+CREATE OR REPLACE FUNCTION validar_bajo_impacto() RETURNS trigger AS $$
+DECLARE
+    v_ejercicio varchar;
+    v_condicion varchar;
+BEGIN
+    SELECT e.nombre INTO v_ejercicio
+    FROM Ejercicio e
+    WHERE e.id_ejercicio = NEW.id_ejercicio
+      AND NOT e.bajo_impacto;
+
+    IF NOT FOUND THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT cm.nombre INTO v_condicion
+    FROM RutinaEjercicio re
+    JOIN Historial_IMC h      ON h.id_historial = re.id_historial_base
+    JOIN Usuario_Condicion uc ON uc.id_usuario = h.id_usuario
+    JOIN ReglaCondicion r     ON r.id_condicion = uc.id_condicion
+                             AND r.tipo_regla = 'solo_bajo_impacto'
+    JOIN CondicionMedica cm   ON cm.id_condicion = uc.id_condicion
+    WHERE re.id_rutina = NEW.id_rutina
+    LIMIT 1;
+
+    IF FOUND THEN
+        RAISE EXCEPTION 'el ejercicio "%" no es de bajo impacto y el usuario de la rutina % tiene "%"',
+            v_ejercicio, NEW.id_rutina, v_condicion;
+    END IF;
+
+    RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_bajo_impacto_rep
+    BEFORE INSERT OR UPDATE OF id_rutina, id_ejercicio ON RutinaEjercicio_Repeticiones
+    FOR EACH ROW EXECUTE FUNCTION validar_bajo_impacto();
+
+CREATE TRIGGER t_bajo_impacto_tiempo
+    BEFORE INSERT OR UPDATE OF id_rutina, id_ejercicio ON RutinaEjercicio_Tiempo
+    FOR EACH ROW EXECUTE FUNCTION validar_bajo_impacto();
+
+
+-- TRIGGER 3 (AFTER, bitácora): cada cambio de peso o altura queda en Historial_IMC.
+CREATE OR REPLACE FUNCTION registrar_medicion() RETURNS trigger AS $$
+BEGIN
+    INSERT INTO Historial_IMC (id_usuario, peso_kg, altura_cm, fecha_registro)
+    VALUES (NEW.id_usuario, NEW.peso_kg, NEW.altura_cm, now());
+    RETURN NULL;
+END; $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_medicion_alta
+    AFTER INSERT ON Usuario
+    FOR EACH ROW EXECUTE FUNCTION registrar_medicion();
+
+CREATE TRIGGER t_medicion_cambio
+    AFTER UPDATE OF peso_kg, altura_cm ON Usuario
+    FOR EACH ROW
+    WHEN (OLD.peso_kg IS DISTINCT FROM NEW.peso_kg
+       OR OLD.altura_cm IS DISTINCT FROM NEW.altura_cm)
+    EXECUTE FUNCTION registrar_medicion();
